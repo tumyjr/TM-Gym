@@ -1,0 +1,62 @@
+name: Android APK
+
+# Builds a debug APK on every push to main and overwrites the APK on the
+# "latest" release, so the download link never changes.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Build web app
+        run: bun run build
+
+      - name: Sync Capacitor
+        run: npx cap sync android
+
+      - name: Build APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Keep a stable file name
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk tm-gym.apk
+
+      - name: Publish to the latest release (overwrite)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! gh release view latest >/dev/null 2>&1; then
+            gh release create latest \
+              --title "TM-Gym APK (latest)" \
+              --notes "APK debug terbaru. File ini ditimpa otomatis setiap ada update di branch main."
+          fi
+          gh release upload latest tm-gym.apk --clobber
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tm-gym-apk
+          path: tm-gym.apk

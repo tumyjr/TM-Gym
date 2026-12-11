@@ -1,0 +1,146 @@
+@import 'tailwindcss';
+
+/*
+  TM-Gym theme: near-black page, cool paper cards and one volt accent.
+  Every colour, radius and animation the app uses is declared here.
+*/
+@theme static {
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+
+  --color-page: #0a0c11;
+  --color-paper: #10141c;
+  --color-shell: #161c26;
+  --color-shell-2: #1d2531;
+  --color-line: #232c3a;
+  --color-line-strong: #334052;
+  --color-ink: #eef2f9;
+  --color-muted: #9dabc0;
+  --color-faint: #75839a;
+
+  --color-volt: #c3f53f;
+  --color-volt-soft: #26330f;
+  --color-volt-ink: #12180a;
+  --color-sky: #78b0ff;
+  --color-amber: #ffb454;
+  --color-danger: #ff7a7a;
+  --color-danger-soft: #33191d;
+
+  --text-2xs: 0.6875rem;
+
+  --radius-xs: 8px;
+  --radius-sm: 12px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
+  --radius-xl: 28px;
+
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-fade-up: fade-up 420ms var(--ease-out-soft) both;
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Two-frame demo loop: the start pose holds, then the peak pose. */
+@keyframes demo-a {
+  0%,
+  46% {
+    opacity: 1;
+  }
+  56%,
+  94% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes demo-b {
+  0%,
+  46% {
+    opacity: 0;
+  }
+  56%,
+  94% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@layer base {
+  *,
+  *::before,
+  *::after {
+    border-color: var(--color-line);
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+    background: var(--color-page);
+    color-scheme: dark;
+  }
+  body {
+    @apply bg-page font-sans text-ink antialiased;
+    text-rendering: optimizeLegibility;
+    overscroll-behavior-y: none;
+  }
+  ::selection {
+    background: var(--color-volt);
+    color: var(--color-volt-ink);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-volt);
+    outline-offset: 2px;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  button {
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button:disabled {
+    cursor: default;
+  }
+  input {
+    color-scheme: dark;
+  }
+}
+
+@layer components {
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  .demo-a {
+    animation: demo-a 4.2s var(--ease-out-soft) infinite;
+  }
+  .demo-b {
+    animation: demo-b 4.2s var(--ease-out-soft) infinite;
+  }
+  .safe-b {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+  .demo-b {
+    display: none;
+  }
+}
