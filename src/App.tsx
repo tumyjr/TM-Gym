@@ -1,8 +1,9 @@
 import { BookOpen, ChartColumn, Dumbbell, Flame, Home, Settings as SettingsIcon } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { useBackHandler } from './lib/back'
 import { useSafeAreaInsets } from './lib/insets'
+import { syncReminders } from './lib/notify'
 import { Library } from './screens/Library'
 import { Progress } from './screens/Progress'
 import { Settings } from './screens/Settings'
@@ -32,6 +33,12 @@ function Shell() {
   useSafeAreaInsets()
   const store = useStore()
   const streak = streakOf(store.done)
+
+  // Reminder alarms live in Android, so renew the 7-day plan on every open and
+  // whenever the city, the times or the switch change.
+  useEffect(() => {
+    void syncReminders({ mode: store.mode, prayer: store.prayer, reminders: store.reminders, on: store.notif })
+  }, [store.mode, store.prayer, store.reminders, store.notif])
 
   // Back on another tab returns to Hari Ini. On Hari Ini it quits as usual.
   useBackHandler(() => {

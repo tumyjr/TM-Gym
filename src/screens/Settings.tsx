@@ -1,9 +1,10 @@
-import { MapPin, Minus, Plus, RotateCcw, Volume2, VolumeX } from 'lucide-react'
+import { MapPin, Bell, BellOff, Minus, Plus, RotateCcw, Volume2, VolumeX } from 'lucide-react'
 import { useState } from 'react'
 
 import { Btn, Card, Chip } from '../components/ui'
 import { exerciseOf } from '../lib/exercises'
 import { dayKey, fmtTarget, type Mode } from '../lib/model'
+import { nativeNotifications } from '../lib/notify'
 import { CITIES, PRAYER_KEYS, cityOf, nearestCity, prayerTimes, timesOf } from '../lib/prayer'
 import { FAMILIES, sessionsOf } from '../lib/program'
 import { useStore } from '../lib/store'
@@ -164,7 +165,7 @@ export function Settings() {
         <p className="mt-0.5 text-xs text-faint">
           {store.prayer.auto
             ? `Mengikuti jam salat ${city.nama}. Matikan “Otomatis” di atas kalau mau isi jam sendiri.`
-            : 'Jam isian sendiri. Notifikasi hanya muncul saat app terbuka.'}
+            : 'Jam isian sendiri. Notifikasi memakai jam ini.'}
         </p>
         <ul className="mt-3 flex flex-col gap-2">
           {sessions.map((s) => (
@@ -194,6 +195,29 @@ export function Settings() {
             </li>
           )}
         </ul>
+      </Card>
+
+      <Card>
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[0.95rem] font-bold">Notifikasi latihan</p>
+            <p className="mt-0.5 text-xs text-faint">
+              {!nativeNotifications()
+                ? 'Hanya jalan di APK Android. Di browser tidak ada notifikasi.'
+                : store.notif
+                  ? `Muncul di jam sesi ${store.prayer.auto ? city.nama : 'manual'}, walau app ditutup. Dijadwalkan ulang 7 hari ke depan setiap app dibuka.`
+                  : 'Mati. Hidupkan kalau mau diingatkan tiap jam sesi.'}
+            </p>
+          </div>
+          <Btn
+            variant={store.notif ? 'primary' : 'dark'}
+            size="sm"
+            icon={store.notif ? <Bell className="size-4" /> : <BellOff className="size-4" />}
+            onClick={() => store.setNotif(!store.notif)}
+          >
+            {store.notif ? 'Aktif' : 'Mati'}
+          </Btn>
+        </div>
       </Card>
 
       <Card>

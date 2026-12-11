@@ -221,6 +221,7 @@ const START_POSES = new Set([
   'push-up',
   'bodyweight-squat',
   'ab-wheel-rollout',
+  'cat-cow',
 ])
 
 /** Image pair for a demo. Holds have a single frame. */
