@@ -1,6 +1,7 @@
 import { Pause, Play, SkipForward } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
+import { useBackHandler } from '../lib/back'
 import { exerciseOf } from '../lib/exercises'
 import { fmtClock, fmtTarget, type Item, type Level } from '../lib/model'
 import { familyOf } from '../lib/program'
@@ -55,6 +56,12 @@ export function TimerSheet({
   const [running, setRunning] = useState(false)
   const [remaining, setRemaining] = useState(timed ? level.target * 1000 : 0)
   const finished = useRef(false)
+
+  // Back closes the timer and goes back to the dashboard, not out of the app.
+  useBackHandler(() => {
+    onClose()
+    return true
+  })
 
   useEffect(() => {
     if (!running) return

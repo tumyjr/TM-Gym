@@ -1,5 +1,5 @@
 import { Check, ChevronDown, Flame, Info, Play, Sparkles } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
 import { ExerciseDemo } from '../components/ExerciseDemo'
 import { Btn, Card, IconBtn, Stat } from '../components/ui'
@@ -34,6 +34,13 @@ export function Today() {
     return rows.sort((a, b) => a.mins - b.mins)[0]?.key ?? 'subuh'
   }, [sessions, store.mode, times, doneSet])
 
+  // Hanya satu kartu sesi yang terbuka. Awalnya sesi yang sedang aktif.
+  const [openKey, setOpenKey] = useState<string | null>(nextKey)
+  useEffect(() => {
+    setOpenKey(nextKey)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [store.mode])
+
   return (
     <div className="mx-auto flex w-full max-w-lg flex-col gap-4 px-4 pt-3">
       <div className="grid grid-cols-3 gap-2.5">
@@ -56,7 +63,8 @@ export function Today() {
           time={times[session.key] ?? session.waktu}
           doneSet={doneSet}
           active={session.key === nextKey}
-          defaultOpen={session.key === nextKey}
+          open={openKey === session.key}
+          onToggle={() => setOpenKey((k) => (k === session.key ? null : session.key))}
           onPlay={(item) => setTimer({ item, label: session.judul })}
         />
       ))}
@@ -108,25 +116,26 @@ function SessionCard({
   time,
   doneSet,
   active,
-  defaultOpen,
+  open,
+  onToggle,
   onPlay,
 }: {
   session: SessionDef
   time: string
   doneSet: Set<string>
   active: boolean
-  defaultOpen: boolean
+  open: boolean
+  onToggle: () => void
   onPlay: (item: Item) => void
 }) {
   const store = useStore()
-  const [open, setOpen] = useState(defaultOpen)
   const items = session.blocks.flatMap((b) => b.items)
   const doneCount = items.filter((i) => doneSet.has(i.key)).length
   const allDone = doneCount === items.length
 
   return (
     <Card className={active ? 'border-volt/40' : undefined}>
-      <button type="button" onClick={() => setOpen((v) => !v)} className="flex w-full items-center gap-3 text-left">
+      <button type="button" onClick={onToggle} aria-expanded={open} className="flex w-full items-center gap-3 text-left">
         <div className={`grid size-11 shrink-0 place-items-center rounded-2xl ${allDone ? 'bg-volt text-volt-ink' : 'bg-shell text-muted'}`}>
           {allDone ? <Check className="size-5" /> : <Flame className="size-5" />}
         </div>

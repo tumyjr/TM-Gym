@@ -1,6 +1,7 @@
 import { BookOpen, ChartColumn, Dumbbell, Flame, Home, Settings as SettingsIcon } from 'lucide-react'
 import { useState } from 'react'
 
+import { useBackHandler } from './lib/back'
 import { useSafeAreaInsets } from './lib/insets'
 import { Library } from './screens/Library'
 import { Progress } from './screens/Progress'
@@ -31,6 +32,13 @@ function Shell() {
   useSafeAreaInsets()
   const store = useStore()
   const streak = streakOf(store.done)
+
+  // Back on another tab returns to Hari Ini. On Hari Ini it quits as usual.
+  useBackHandler(() => {
+    if (tab === 'hari') return false
+    setTab('hari')
+    return true
+  })
 
   return (
     <div className="flex min-h-svh flex-col">
