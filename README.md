@@ -51,6 +51,7 @@ mengaktifkan "Install unknown apps". Untuk Play Store, perlu keystore dan
 - `src/screens/` — empat tab.
 - `public/exercise/` — gambar demo (WebP, ±490 KB total).
 - `android/` — proyek Capacitor (appId `com.tumyjr.tmgym`).
+- `scripts/make-icons.py` — menggambar ulang ikon launcher dan splash (butuh Python + Pillow).
 
 ## Kredit
 
