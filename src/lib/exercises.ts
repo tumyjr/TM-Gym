@@ -231,6 +231,45 @@ export function demoImages(id: string) {
   return { start: `${base}-main.webp` }
 }
 
+/**
+ * One short form video per movement, so it can play inside the app.
+ * Every id was checked against YouTube oEmbed: the title matches the movement.
+ */
+const VIDEO_IDS: Record<string, string> = {
+  'dead-bug': 'g_BYB0R-4Ws',
+  'dead-bug-hold': 'frbsQUGlBhE',
+  'hollow-body-hold': 'HAfUt2Cco74',
+  'ab-wheel-rollout': 'j6lR4u193gE',
+  plank: 'ASdvN_XEl_c',
+  'plank-knee-tuck': 'LyRBm9Rc5K8',
+  'side-plank': 'iNbH7_edNI8',
+  'side-plank-leg-lift': '7yvcZ-nGNlA',
+  'reverse-crunches': 'yH-oSzE5_g0',
+  'lying-leg-raise': 'SuIxXbKnwx4',
+  'hanging-knee-raise': 'X-ACS9vpRyU',
+  'bicycle-crunch': '1we3bh9uhqY',
+  'glute-bridge': 'wPM8icPu6H8',
+  'bird-dog': 'ZdAHe9_HeEw',
+  'bird-dog-hold': '1QSrCGRxEyM',
+  'mountain-climbers': 'ixxk9Qfn61o',
+  'push-up': 'WDIpL0pjun0',
+  'bodyweight-squat': 'RClKKQqsvXA',
+  'cat-cow': 'CE_5RWjFA3Q',
+}
+
+export function videoIdOf(id: string) {
+  return VIDEO_IDS[id] ?? ''
+}
+
+/** Player inside the app. Needs internet. */
+export function videoEmbedUrl(id: string) {
+  return `https://www.youtube-nocookie.com/embed/${videoIdOf(id)}?playsinline=1&rel=0&modestbranding=1`
+}
+
+export function videoWatchUrl(id: string) {
+  return `https://www.youtube.com/watch?v=${videoIdOf(id)}`
+}
+
 /** YouTube search for a real demo of this movement. */
 export function videoSearchUrl(ex: Exercise) {
   return `https://www.youtube.com/results?search_query=${encodeURIComponent(`${ex.en} proper form tutorial`)}`

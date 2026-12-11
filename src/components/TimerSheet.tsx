@@ -1,4 +1,4 @@
-import { Pause, Play, SkipForward } from 'lucide-react'
+import { Pause, Play, SkipForward, Video } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
 import { useBackHandler } from '../lib/back'
@@ -8,29 +8,42 @@ import { familyOf } from '../lib/program'
 import { useStore } from '../lib/store'
 import { Btn, Sheet } from './ui'
 import { ExerciseDemo } from './ExerciseDemo'
-
-const REST_MS = 30_000
+import { ExerciseVideo } from './ExerciseVideo'
 
 let audio: AudioContext | null = null
-function beep(on: boolean, high = false) {
+
+/** [start ms, frequency Hz][] per cue, plus a vibration pattern. */
+const CUES = {
+  'set-done': { notes: [[0, 660], [130, 740], [260, 880]] as [number, number][], vibrate: [140] },
+  'rest-done': { notes: [[0, 990], [190, 990]] as [number, number][], vibrate: [60, 80, 60] },
+  count: { notes: [[0, 780]] as [number, number][], vibrate: [45] },
+}
+
+function cue(on: boolean, kind: keyof typeof CUES) {
   if (!on) return
+  const { notes, vibrate } = CUES[kind]
   try {
     audio = audio ?? new AudioContext()
-    const osc = audio.createOscillator()
-    const gain = audio.createGain()
-    osc.type = 'sine'
-    osc.frequency.value = high ? 880 : 620
-    gain.gain.value = 0.0001
-    osc.connect(gain).connect(audio.destination)
-    const t = audio.currentTime
-    gain.gain.exponentialRampToValueAtTime(0.14, t + 0.02)
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.28)
-    osc.start(t)
-    osc.stop(t + 0.3)
+    const ctx = audio
+    // Android WebView starts the context asleep; resume on the first tap.
+    if (ctx.state === 'suspended') void ctx.resume()
+    for (const [delay, freq] of notes) {
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
+      osc.type = 'triangle'
+      osc.frequency.value = freq
+      gain.gain.value = 0.0001
+      osc.connect(gain).connect(ctx.destination)
+      const t = ctx.currentTime + delay / 1000
+      gain.gain.exponentialRampToValueAtTime(0.45, t + 0.02)
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.35)
+      osc.start(t)
+      osc.stop(t + 0.4)
+    }
   } catch {
     /* audio blocked */
   }
-  navigator.vibrate?.(high ? [80] : [40])
+  navigator.vibrate?.(vibrate)
 }
 
 type Phase = 'idle' | 'work' | 'rest' | 'done'
@@ -46,16 +59,20 @@ export function TimerSheet({
   onClose: () => void
   onFinish: () => void
 }) {
-  const { sound } = useStore()
+  const { sound, rest } = useStore()
+  const restMs = Math.max(5, rest) * 1000
   const family = familyOf(item.familyKey)
   const exercise = exerciseOf(level.exerciseId)
   const timed = level.unit === 'detik'
 
+  // Repetition moves need no timer at all: you count, then tap "Set selesai".
   const [setIdx, setSetIdx] = useState(0)
-  const [phase, setPhase] = useState<Phase>('idle')
+  const [phase, setPhase] = useState<Phase>(timed ? 'idle' : 'work')
   const [running, setRunning] = useState(false)
   const [remaining, setRemaining] = useState(timed ? level.target * 1000 : 0)
+  const [video, setVideo] = useState(false)
   const finished = useRef(false)
+  const lastTick = useRef(0)
 
   // Back closes the timer and goes back to the dashboard, not out of the app.
   useBackHandler(() => {
@@ -63,18 +80,21 @@ export function TimerSheet({
     return true
   })
 
+  // Only the hold countdown and the rest countdown move on their own.
+  const counting = phase === 'rest' || (phase === 'work' && timed && running)
+
   useEffect(() => {
-    if (!running) return
+    if (!counting) return
     const id = window.setInterval(() => setRemaining((r) => Math.max(0, r - 200)), 200)
     return () => window.clearInterval(id)
-  }, [running])
+  }, [counting])
 
   const advance = () => {
     if (phase === 'work') {
       if (setIdx + 1 >= item.sets) {
         setPhase('done')
         setRunning(false)
-        beep(sound, true)
+        cue(sound, 'set-done')
         if (!finished.current) {
           finished.current = true
           onFinish()
@@ -82,40 +102,60 @@ export function TimerSheet({
         return
       }
       setPhase('rest')
-      setRemaining(REST_MS)
-      beep(sound)
+      setRemaining(restMs)
+      cue(sound, 'set-done')
       return
     }
     if (phase === 'rest') {
       setSetIdx((i) => i + 1)
       setPhase('work')
+      setRunning(false)
       setRemaining(timed ? level.target * 1000 : 0)
-      beep(sound)
+      cue(sound, 'rest-done')
     }
   }
 
   useEffect(() => {
-    if (!running) return
-    if (remaining > 0) return
-    if (phase === 'work' && !timed) return
+    if (!counting || remaining > 0) return
     advance()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [remaining, running])
+  }, [remaining, counting])
+
+  // 3-2-1 beeps before the rest ends, so you are back in position on time.
+  useEffect(() => {
+    if (phase !== 'rest') {
+      lastTick.current = 0
+      return
+    }
+    const sec = Math.ceil(remaining / 1000)
+    if (sec > 0 && sec <= 3 && sec !== lastTick.current) {
+      lastTick.current = sec
+      cue(sound, 'count')
+    }
+  }, [remaining, phase, sound])
 
   const start = () => {
     if (phase === 'idle') setPhase('work')
-    if (phase === 'work' && timed && remaining === 0) setRemaining(level.target * 1000)
+    if (phase === 'work' && remaining === 0) setRemaining(level.target * 1000)
     setRunning(true)
   }
 
-  const totalMs = timed ? level.target * 1000 : 0
-  const progress = totalMs > 0 && phase === 'work' ? 1 - remaining / totalMs : 0
+  const totalMs = phase === 'rest' ? restMs : timed && phase !== 'idle' ? level.target * 1000 : 0
+  const progress = totalMs > 0 ? 1 - remaining / totalMs : 0
   const big = phase === 'rest' ? fmtClock(remaining) : timed ? fmtClock(remaining) : `${level.target}`
 
   return (
     <Sheet open title={exercise.nama} onClose={onClose}>
       <div className="flex flex-col gap-5">
-        <ExerciseDemo exerciseId={level.exerciseId} className="mx-auto aspect-square w-full max-w-[280px]" rounded="rounded-3xl" />
+        {video ? (
+          <ExerciseVideo exerciseId={level.exerciseId} />
+        ) : (
+          <ExerciseDemo exerciseId={level.exerciseId} className="mx-auto aspect-square w-full max-w-[280px]" rounded="rounded-3xl" />
+        )}
+
+        <Btn variant="dark" size="sm" icon={<Video className="size-4" />} onClick={() => setVideo((v) => !v)}>
+          {video ? 'Sembunyikan video' : 'Contoh video'}
+        </Btn>
 
         <div className="text-center">
           <p className="text-2xs font-semibold tracking-wide text-volt uppercase">
@@ -130,7 +170,9 @@ export function TimerSheet({
             )}
           </p>
           <p className="mt-1 text-sm text-muted">
-            Set {Math.min(setIdx + 1, item.sets)} dari {item.sets} · target {fmtTarget(level)}
+            {phase === 'rest'
+              ? `Istirahat ${rest} detik · set berikutnya ${Math.min(setIdx + 2, item.sets)} dari ${item.sets}`
+              : `Set ${Math.min(setIdx + 1, item.sets)} dari ${item.sets} · target ${fmtTarget(level)}`}
           </p>
         </div>
 
@@ -143,6 +185,20 @@ export function TimerSheet({
             <Btn size="lg" onClick={onClose}>
               Tutup
             </Btn>
+          ) : phase === 'rest' ? (
+            <>
+              <Btn size="lg" icon={<Play className="size-5" />} onClick={advance}>
+                Lanjut sekarang
+              </Btn>
+              <p className="text-center text-xs text-faint">Istirahat bisa diatur di Setelan.</p>
+            </>
+          ) : !timed ? (
+            <>
+              <Btn size="lg" onClick={advance}>
+                {setIdx + 1 >= item.sets ? 'Selesai' : 'Set selesai'}
+              </Btn>
+              <p className="text-center text-xs text-faint">Hitung sendiri repetisinya, lalu tap setelah set selesai.</p>
+            </>
           ) : (
             <>
               <Btn
@@ -150,13 +206,8 @@ export function TimerSheet({
                 icon={running ? <Pause className="size-5" /> : <Play className="size-5" />}
                 onClick={() => (running ? setRunning(false) : start())}
               >
-                {running ? 'Jeda' : phase === 'idle' ? 'Mulai' : 'Lanjut'}
+                {running ? 'Jeda' : phase === 'idle' ? 'Mulai' : 'Mulai set ini'}
               </Btn>
-              {!timed && (
-                <Btn variant="dark" size="lg" onClick={advance} disabled={phase === 'rest'}>
-                  Set selesai
-                </Btn>
-              )}
               <Btn variant="ghost" icon={<SkipForward className="size-4" />} onClick={advance} className="text-faint">
                 Lewati set ini
               </Btn>

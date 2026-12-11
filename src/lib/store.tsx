@@ -22,6 +22,8 @@ export type State = {
   /** Follow the real sun-based prayer times for the chosen city. */
   prayer: PrayerPref
   sound: boolean
+  /** Seconds of rest between sets inside the timer. */
+  rest: number
   /** Reminder notifications that fire while the app is closed. */
   notif: boolean
 }
@@ -47,6 +49,7 @@ function defaults(): State {
     reminders,
     prayer: { auto: true, cityId: 'jakarta' },
     sound: true,
+    rest: 30,
     notif: true,
   }
 }
@@ -75,6 +78,7 @@ type Store = State & {
   setPrayerAuto: (on: boolean) => void
   setCity: (cityId: string) => void
   setSound: (on: boolean) => void
+  setRest: (seconds: number) => void
   setNotif: (on: boolean) => void
   resetAll: () => void
 }
@@ -139,6 +143,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const setSound = useCallback((sound: boolean) => setState((s) => ({ ...s, sound })), [])
 
+  const setRest = useCallback((rest: number) => setState((s) => ({ ...s, rest })), [])
+
   const setNotif = useCallback((notif: boolean) => setState((s) => ({ ...s, notif })), [])
 
   const resetAll = useCallback(() => {
@@ -160,10 +166,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setPrayerAuto,
       setCity,
       setSound,
+      setRest,
       setNotif,
       resetAll,
     }),
-    [state, setMode, setLevel, levelOf, toggleItem, setItems, setReminder, setPrayerAuto, setCity, setSound, setNotif, resetAll],
+    [state, setMode, setLevel, levelOf, toggleItem, setItems, setReminder, setPrayerAuto, setCity, setSound, setRest, setNotif, resetAll],
   )
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

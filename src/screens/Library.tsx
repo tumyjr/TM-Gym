@@ -1,9 +1,10 @@
-import { ExternalLink } from 'lucide-react'
+import { Video } from 'lucide-react'
 import { useState } from 'react'
 
 import { ExerciseDemo } from '../components/ExerciseDemo'
+import { ExerciseVideo } from '../components/ExerciseVideo'
 import { Btn, Chip, Sheet } from '../components/ui'
-import { EXERCISES, exerciseOf, videoSearchUrl } from '../lib/exercises'
+import { EXERCISES, exerciseOf } from '../lib/exercises'
 import type { Exercise } from '../lib/exercises'
 
 const POLA = ['Semua', 'Anti-ekstensi', 'Lateral', 'Fleksi', 'Rotasi', 'Anti-rotasi', 'Pinggul', 'Mobilitas', 'Tubuh atas', 'Tubuh bawah']
@@ -55,9 +56,15 @@ export function Library() {
 }
 
 function ExerciseDetail({ ex }: { ex: Exercise }) {
+  const [watch, setWatch] = useState(false)
+
   return (
     <div className="flex flex-col gap-4 pb-2">
-      <ExerciseDemo exerciseId={ex.id} className="mx-auto aspect-square w-full max-w-[300px]" rounded="rounded-3xl" />
+      {watch ? (
+        <ExerciseVideo exerciseId={ex.id} />
+      ) : (
+        <ExerciseDemo exerciseId={ex.id} className="mx-auto aspect-square w-full max-w-[300px]" rounded="rounded-3xl" />
+      )}
       <p className="text-center text-xs text-faint">
         {ex.pola} · {ex.alat} · {ex.en}
       </p>
@@ -86,11 +93,9 @@ function ExerciseDetail({ ex }: { ex: Exercise }) {
         </ul>
       </section>
 
-      <a href={videoSearchUrl(ex)} target="_blank" rel="noreferrer" className="inline-flex">
-        <Btn variant="dark" size="md" icon={<ExternalLink className="size-4" />} className="w-full">
-          Cari video contoh di YouTube
-        </Btn>
-      </a>
+      <Btn variant="dark" size="md" icon={<Video className="size-4" />} className="w-full" onClick={() => setWatch((v) => !v)}>
+        {watch ? 'Sembunyikan video' : 'Putar contoh video'}
+      </Btn>
 
       <p className="text-2xs leading-relaxed text-faint">
         Gambar demo dari RepDB (repdb.co), dipakai sesuai lisensi datanya. Bukan pengganti arahan pelatih. Hentikan gerakan kalau terasa

@@ -221,10 +221,30 @@ export function Settings() {
       </Card>
 
       <Card>
+        <h2 className="text-[0.95rem] font-bold">Istirahat antar set</h2>
+        <p className="mt-0.5 text-xs text-faint">
+          {store.rest} detik sekarang. 30–60 detik adalah standar untuk latihan abs dan plank. Pilih 45–60 detik kalau masih terasa
+          sesak.
+        </p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {[15, 30, 45, 60, 90].map((sec) => (
+            <Chip
+              key={sec}
+              active={store.rest === sec}
+              onClick={() => store.setRest(sec)}
+              aria-label={`Istirahat ${sec} detik`}
+            >
+              {sec} detik
+            </Chip>
+          ))}
+        </div>
+      </Card>
+
+      <Card>
         <div className="flex items-center justify-between gap-3">
           <div>
             <p className="text-[0.95rem] font-bold">Bunyi & getar</p>
-            <p className="text-xs text-faint">Bunyi saat set selesai dan istirahat habis.</p>
+            <p className="text-xs text-faint">Bunyi saat set selesai, hitung mundur 3 detik, dan istirahat habis.</p>
           </div>
           <Btn
             variant="dark"
