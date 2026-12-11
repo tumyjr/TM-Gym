@@ -1,6 +1,7 @@
 import { BookOpen, ChartColumn, Dumbbell, Flame, Home, Settings as SettingsIcon } from 'lucide-react'
 import { useState } from 'react'
 
+import { useSafeAreaInsets } from './lib/insets'
 import { Library } from './screens/Library'
 import { Progress } from './screens/Progress'
 import { Settings } from './screens/Settings'
@@ -27,13 +28,17 @@ export function App() {
 
 function Shell() {
   const [tab, setTab] = useState<Tab>('hari')
+  useSafeAreaInsets()
   const store = useStore()
   const streak = streakOf(store.done)
 
   return (
     <div className="flex min-h-svh flex-col">
       <header className="sticky top-0 z-30 border-b border-line/80 bg-page/90 backdrop-blur-lg">
-        <div className="mx-auto flex w-full max-w-lg items-center justify-between px-4 py-3">
+        <div
+          className="mx-auto flex w-full max-w-lg items-center justify-between px-4 pb-3"
+          style={{ paddingTop: 'calc(var(--inset-top, 0px) + 12px)' }}
+        >
           <div className="flex items-center gap-2">
             <span className="grid size-8 place-items-center rounded-xl bg-volt text-volt-ink">
               <Dumbbell className="size-4.5" />
@@ -51,15 +56,18 @@ function Shell() {
         </div>
       </header>
 
-      <main className="flex-1 pb-28">
+      <main className="flex-1" style={{ paddingBottom: 'calc(var(--inset-bottom, 0px) + 96px)' }}>
         {tab === 'hari' && <Today />}
         {tab === 'gerakan' && <Library />}
         {tab === 'progres' && <Progress />}
         {tab === 'setelan' && <Settings />}
       </main>
 
-      <nav className="safe-b fixed inset-x-0 bottom-0 z-30 border-t border-line bg-page/95 backdrop-blur-lg">
-        <div className="mx-auto flex w-full max-w-lg items-stretch justify-around px-2 pt-1.5 pb-2">
+      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-page/95 backdrop-blur-lg">
+        <div
+          className="mx-auto flex w-full max-w-lg items-stretch justify-around px-2 pt-1.5"
+          style={{ paddingBottom: 'calc(var(--inset-bottom, 0px) + 8px)' }}
+        >
           {TABS.map((t) => {
             const Icon = t.icon
             const active = tab === t.id

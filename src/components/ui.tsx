@@ -101,7 +101,8 @@ export function Sheet({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="safe-b animate-[fade-up_300ms_var(--ease-out-soft)_both] relative flex max-h-[94svh] w-full max-w-lg flex-col rounded-t-[28px] border border-line bg-shell"
+        className="animate-[fade-up_300ms_var(--ease-out-soft)_both] relative flex w-full max-w-lg flex-col rounded-t-[28px] border border-line bg-shell"
+        style={{ maxHeight: 'calc(94svh - var(--inset-top, 0px))' }}
       >
         <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3.5">
           <h2 className="text-[1.05rem] font-bold">{title}</h2>
@@ -111,7 +112,9 @@ export function Sheet({
             </svg>
           </IconBtn>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4" style={{ paddingBottom: 'calc(var(--inset-bottom, 0px) + 16px)' }}>
+          {children}
+        </div>
       </div>
     </div>
   )

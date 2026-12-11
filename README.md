@@ -43,6 +43,13 @@ APK yang dihasilkan adalah **debug build**: bisa dipasang langsung dengan
 mengaktifkan "Install unknown apps". Untuk Play Store, perlu keystore dan
 `assembleRelease` terpisah.
 
+Build memakai kunci tetap `android/app/tm-debug.p12` (alias `androiddebugkey`,
+password `android`), jadi APK baru bisa dipasang menimpa APK lama tanpa
+menghapus data. Kunci ini publik dan hanya untuk debug.
+
+APK versi sebelum kunci tetap ini memakai tanda tangan lain. Kalau masih
+terpasang, hapus aplikasinya sekali, lalu pasang APK baru.
+
 ## Struktur
 
 - `src/lib/program.ts` — dua program, keluarga gerakan, dan tiga level tiap gerakan.

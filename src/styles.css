@@ -127,9 +127,6 @@
   .demo-b {
     animation: demo-b 4.2s var(--ease-out-soft) infinite;
   }
-  .safe-b {
-    padding-bottom: env(safe-area-inset-bottom, 0px);
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
