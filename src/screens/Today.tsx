@@ -6,6 +6,7 @@ import { Btn, Card, IconBtn, Stat } from '../components/ui'
 import { TimerSheet } from '../components/TimerSheet'
 import { exerciseOf, type Exercise } from '../lib/exercises'
 import { dayKey, fmtDateLong, fmtTarget, minutesUntil, type Item, type SessionDef } from '../lib/model'
+import { cityOf, timesOf } from '../lib/prayer'
 import { familyOf, sessionsOf, totalSets } from '../lib/program'
 import { useStore } from '../lib/store'
 import { exerciseOfItem, levelIndex, levelOf, setsDoneOn, streakOf } from '../lib/log'
@@ -17,15 +18,21 @@ export function Today() {
   const doneSet = useMemo(() => new Set(store.done[today] ?? []), [store.done, today])
   const [timer, setTimer] = useState<{ item: Item; label: string } | null>(null)
   const [tipsOpen, setTipsOpen] = useState(true)
+  const times = useMemo(() => timesOf(store.prayer, store.reminders), [store.prayer, store.reminders])
 
+  // Sesi aktif = sesi salat terakhir yang jamnya sudah lewat. Jadi jam 18:42
+  // masih Magrib, bukan Isya.
   const nextKey = useMemo(() => {
     if (store.mode !== 'salat') return 'penuh'
-    const withTime = sessions
-      .map((s) => ({ key: s.key, mins: minutesUntil(store.reminders[s.key] ?? s.waktu) ?? 0 }))
-      .filter((s) => (store.done[today] ?? []).length === 0 || (store.done[today] ?? []).filter((k) => k.startsWith(`${s.key}:`)).length === 0)
-    const upcoming = withTime.filter((s) => s.mins >= -30).sort((a, b) => a.mins - b.mins)[0]
-    return (upcoming ?? withTime[0])?.key ?? 'subuh'
-  }, [sessions, store.mode, store.reminders, store.done, today])
+    const rows = sessions.map((s) => ({
+      key: s.key,
+      mins: minutesUntil(times[s.key] ?? s.waktu) ?? 0,
+      done: s.blocks.flatMap((b) => b.items).every((i) => doneSet.has(i.key)),
+    }))
+    const passed = rows.filter((r) => r.mins <= 0).sort((a, b) => b.mins - a.mins)[0]
+    if (passed) return passed.key
+    return rows.sort((a, b) => a.mins - b.mins)[0]?.key ?? 'subuh'
+  }, [sessions, store.mode, times, doneSet])
 
   return (
     <div className="mx-auto flex w-full max-w-lg flex-col gap-4 px-4 pt-3">
@@ -38,7 +45,7 @@ export function Today() {
       {store.mode === 'salat' && (
         <p className="flex items-center gap-2 px-1 text-xs text-faint">
           <Sparkles className="size-3.5 text-volt" />
-          {fmtDateLong(today)} · sesi mengikuti waktu salat
+          {fmtDateLong(today)} · {store.prayer.auto ? `jam salat ${cityOf(store.prayer.cityId).nama}` : 'jam salat manual'}
         </p>
       )}
 
@@ -46,6 +53,7 @@ export function Today() {
         <SessionCard
           key={session.key}
           session={session}
+          time={times[session.key] ?? session.waktu}
           doneSet={doneSet}
           active={session.key === nextKey}
           defaultOpen={session.key === nextKey}
@@ -97,12 +105,14 @@ export function Today() {
 
 function SessionCard({
   session,
+  time,
   doneSet,
   active,
   defaultOpen,
   onPlay,
 }: {
   session: SessionDef
+  time: string
   doneSet: Set<string>
   active: boolean
   defaultOpen: boolean
@@ -113,7 +123,6 @@ function SessionCard({
   const items = session.blocks.flatMap((b) => b.items)
   const doneCount = items.filter((i) => doneSet.has(i.key)).length
   const allDone = doneCount === items.length
-  const reminder = store.reminders[session.key] ?? session.waktu
 
   return (
     <Card className={active ? 'border-volt/40' : undefined}>
@@ -127,7 +136,7 @@ function SessionCard({
             {active && <span className="rounded-full bg-volt/15 px-2 py-0.5 text-2xs font-bold text-volt">SEKARANG</span>}
           </p>
           <p className="truncate text-xs text-faint">
-            {reminder} · {session.ringkas}
+            {time} · {session.ringkas}
           </p>
         </div>
         <div className="text-right">

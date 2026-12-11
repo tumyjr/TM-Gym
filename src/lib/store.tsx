@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 
 import { dayKey, type Mode, type Reminders, newId } from './model'
+import type { PrayerPref } from './prayer'
 import { FULL_SESSION, SALAT_SESSIONS } from './program'
 import { readJson, removeKey, writeJson } from './storage'
 
@@ -18,6 +19,8 @@ export type State = {
   /** Completed item keys, per local day. */
   done: Record<string, string[]>
   reminders: Reminders
+  /** Follow the real sun-based prayer times for the chosen city. */
+  prayer: PrayerPref
   sound: boolean
 }
 
@@ -32,13 +35,31 @@ function defaults(): State {
   for (const key of Object.keys(levels)) levelSince[key] = now
   const reminders: Reminders = { penuh: '17:00' }
   for (const s of SALAT_SESSIONS) reminders[s.key] = s.waktu
-  return { version: 1, mode: 'salat', installedAt: now, levels, levelSince, done: {}, reminders, sound: true }
+  return {
+    version: 1,
+    mode: 'salat',
+    installedAt: now,
+    levels,
+    levelSince,
+    done: {},
+    reminders,
+    prayer: { auto: true, cityId: 'jakarta' },
+    sound: true,
+  }
 }
 
 function load(): State {
   const saved = readJson<State | null>(KEY, null)
   if (!saved || saved.version !== 1) return defaults()
-  return { ...defaults(), ...saved, levels: { ...saved.levels }, levelSince: { ...saved.levelSince }, done: saved.done ?? {} }
+  const base = defaults()
+  return {
+    ...base,
+    ...saved,
+    levels: { ...saved.levels },
+    levelSince: { ...saved.levelSince },
+    done: saved.done ?? {},
+    prayer: { ...base.prayer, ...(saved.prayer ?? {}) },
+  }
 }
 
 type Store = State & {
@@ -48,6 +69,8 @@ type Store = State & {
   toggleItem: (itemKey: string, day?: string) => void
   setItems: (itemKeys: string[], done: boolean, day?: string) => void
   setReminder: (key: string, value: string) => void
+  setPrayerAuto: (on: boolean) => void
+  setCity: (cityId: string) => void
   setSound: (on: boolean) => void
   resetAll: () => void
 }
@@ -102,6 +125,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setState((s) => ({ ...s, reminders: { ...s.reminders, [key]: value } }))
   }, [])
 
+  const setPrayerAuto = useCallback((auto: boolean) => {
+    setState((s) => ({ ...s, prayer: { ...s.prayer, auto } }))
+  }, [])
+
+  const setCity = useCallback((cityId: string) => {
+    setState((s) => ({ ...s, prayer: { ...s.prayer, cityId, auto: true } }))
+  }, [])
+
   const setSound = useCallback((sound: boolean) => setState((s) => ({ ...s, sound })), [])
 
   const resetAll = useCallback(() => {
@@ -112,8 +143,20 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const levelOf = useCallback((familyKey: string) => state.levels[familyKey] ?? 0, [state.levels])
 
   const value = useMemo<Store>(
-    () => ({ ...state, setMode, setLevel, levelOf, toggleItem, setItems, setReminder, setSound, resetAll }),
-    [state, setMode, setLevel, levelOf, toggleItem, setItems, setReminder, setSound, resetAll],
+    () => ({
+      ...state,
+      setMode,
+      setLevel,
+      levelOf,
+      toggleItem,
+      setItems,
+      setReminder,
+      setPrayerAuto,
+      setCity,
+      setSound,
+      resetAll,
+    }),
+    [state, setMode, setLevel, levelOf, toggleItem, setItems, setReminder, setPrayerAuto, setCity, setSound, resetAll],
   )
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

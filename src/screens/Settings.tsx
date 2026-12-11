@@ -1,18 +1,40 @@
-import { Minus, Plus, RotateCcw, Volume2, VolumeX } from 'lucide-react'
+import { MapPin, Minus, Plus, RotateCcw, Volume2, VolumeX } from 'lucide-react'
 import { useState } from 'react'
 
 import { Btn, Card, Chip } from '../components/ui'
 import { exerciseOf } from '../lib/exercises'
 import { dayKey, fmtTarget, type Mode } from '../lib/model'
+import { CITIES, PRAYER_KEYS, cityOf, nearestCity, prayerTimes, timesOf } from '../lib/prayer'
 import { FAMILIES, sessionsOf } from '../lib/program'
 import { useStore } from '../lib/store'
 
 export function Settings() {
   const store = useStore()
   const [confirmReset, setConfirmReset] = useState(false)
+  const [locMsg, setLocMsg] = useState('')
   const families = Object.values(FAMILIES)
   const sessions = sessionsOf(store.mode)
+  const city = cityOf(store.prayer.cityId)
+  const today = prayerTimes(new Date(), city.lat, city.lng)
+  const times = timesOf(store.prayer, store.reminders)
   const daysAtLevel = (key: string) => Math.floor((Date.now() - (store.levelSince[key] ?? Date.now())) / 86_400_000)
+
+  function detectCity() {
+    if (!navigator.geolocation) {
+      setLocMsg('HP ini tidak memberi lokasi. Pilih kota manual.')
+      return
+    }
+    setLocMsg('Mencari lokasi…')
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const found = nearestCity(pos.coords.latitude, pos.coords.longitude)
+        store.setCity(found.id)
+        setLocMsg(`Kota terdeteksi: ${found.nama}`)
+      },
+      () => setLocMsg('Izin lokasi ditolak. Pilih kota manual di bawah.'),
+      { timeout: 12000, enableHighAccuracy: false },
+    )
+  }
 
   return (
     <div className="mx-auto flex w-full max-w-lg flex-col gap-4 px-4 pt-3 pb-4">
@@ -40,6 +62,54 @@ export function Settings() {
             </button>
           ))}
         </div>
+      </Card>
+
+      <Card>
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="text-[0.95rem] font-bold">Jam salat</h2>
+            <p className="mt-0.5 text-xs text-faint">
+              Dihitung dari posisi matahari di kota kamu. Bisa beda 1–2 menit dari jadwal masjid.
+            </p>
+          </div>
+          <Btn
+            size="sm"
+            variant={store.prayer.auto ? 'primary' : 'dark'}
+            onClick={() => store.setPrayerAuto(!store.prayer.auto)}
+          >
+            {store.prayer.auto ? 'Otomatis' : 'Manual'}
+          </Btn>
+        </div>
+
+        <div className="mt-3 flex gap-2">
+          <select
+            value={city.id}
+            onChange={(e) => store.setCity(e.target.value)}
+            aria-label="Kota untuk jam salat"
+            className="min-w-0 flex-1 rounded-xl border border-line bg-shell px-3 py-2 text-sm text-ink"
+          >
+            {CITIES.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.nama}
+              </option>
+            ))}
+          </select>
+          <Btn variant="dark" size="sm" icon={<MapPin className="size-4" />} onClick={detectCity}>
+            Lokasi
+          </Btn>
+        </div>
+        {locMsg && <p className="mt-2 text-2xs text-faint">{locMsg}</p>}
+
+        {store.prayer.auto && (
+          <ul className="mt-3 grid grid-cols-5 gap-1.5 text-center">
+            {PRAYER_KEYS.map((k) => (
+              <li key={k} className="rounded-xl border border-line bg-shell/50 py-1.5">
+                <p className="text-2xs text-faint capitalize">{k}</p>
+                <p className="tabular text-[0.8rem] font-bold">{today[k]}</p>
+              </li>
+            ))}
+          </ul>
+        )}
       </Card>
 
       <Card>
@@ -92,18 +162,24 @@ export function Settings() {
       <Card>
         <h2 className="text-[0.95rem] font-bold">Pengingat</h2>
         <p className="mt-0.5 text-xs text-faint">
-          Jam ini hanya penanda di app. Notifikasi hanya muncul saat app terbuka, karena jam salat tiap kota berbeda.
+          {store.prayer.auto
+            ? `Mengikuti jam salat ${city.nama}. Matikan “Otomatis” di atas kalau mau isi jam sendiri.`
+            : 'Jam isian sendiri. Notifikasi hanya muncul saat app terbuka.'}
         </p>
         <ul className="mt-3 flex flex-col gap-2">
           {sessions.map((s) => (
             <li key={s.key} className="flex items-center justify-between gap-3">
               <span className="text-[0.88rem]">{s.judul}</span>
-              <input
-                type="time"
-                value={store.reminders[s.key] ?? s.waktu}
-                onChange={(e) => store.setReminder(s.key, e.target.value)}
-                className="tabular rounded-xl border border-line bg-shell px-3 py-1.5 text-sm text-ink"
-              />
+              {store.prayer.auto ? (
+                <span className="tabular text-sm font-bold text-muted">{times[s.key] ?? s.waktu}</span>
+              ) : (
+                <input
+                  type="time"
+                  value={store.reminders[s.key] ?? s.waktu}
+                  onChange={(e) => store.setReminder(s.key, e.target.value)}
+                  className="tabular rounded-xl border border-line bg-shell px-3 py-1.5 text-sm text-ink"
+                />
+              )}
             </li>
           ))}
           {store.mode === 'salat' && (
