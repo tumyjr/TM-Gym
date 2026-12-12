@@ -10,8 +10,8 @@ import { exerciseOf } from '../lib/exercises'
 
 /** Sets per day that the chart treats as a full day. */
 const TARGET = 12
-/** 5 rows of 7 days. */
-const HEAT_DAYS = 35
+/** Most rows shown; each row is one week of 7 days. */
+const HEAT_WEEKS = 5
 const WEEKDAYS = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab']
 
 export function Progress() {
@@ -24,21 +24,38 @@ export function Progress() {
   const weekSets = week.reduce((sum, d) => sum + setsDoneOn(store, d), 0)
   const maxSets = Math.max(1, ...week.map((d) => setsDoneOn(store, d)))
 
-  // Five full weeks, Sunday to Saturday, so rows line up with weekday labels.
+  // First day of use: the first day with real work, or the install day.
+  const firstDay = useMemo(() => {
+    const worked = Object.keys(store.done)
+      .filter((d) => (store.done[d] ?? []).length > 0)
+      .sort()
+    const install = dayKey(store.installedAt)
+    const first = worked[0] ?? install
+    return first < install ? first : install
+  }, [store.done, store.installedAt])
+
+  // Weeks start on Sunday so rows line up with the weekday labels above.
+  // Show only the weeks since first use, at most five.
   const heat = useMemo(() => {
-    const t = new Date(`${today}T00:00:00`)
-    const sunday = new Date(t)
-    sunday.setDate(t.getDate() - t.getDay())
-    const start = new Date(sunday)
-    start.setDate(sunday.getDate() - 28)
-    const out: string[] = []
-    for (let i = 0; i < HEAT_DAYS; i += 1) {
-      const d = new Date(start)
-      d.setDate(start.getDate() + i)
-      out.push(dayKey(d.getTime()))
+    const sundayOf = (key: string) => {
+      const d = new Date(`${key}T00:00:00`)
+      d.setDate(d.getDate() - d.getDay())
+      return d
     }
-    return out
-  }, [today])
+    const thisSunday = sundayOf(today)
+    const firstSunday = sundayOf(firstDay)
+    const earliest = new Date(thisSunday)
+    earliest.setDate(thisSunday.getDate() - (HEAT_WEEKS - 1) * 7)
+    const from = firstSunday < earliest ? earliest : firstSunday
+    const weeks = Math.min(HEAT_WEEKS, Math.round((thisSunday.getTime() - from.getTime()) / (7 * 86_400_000)) + 1)
+    const days: string[] = []
+    for (let i = 0; i < weeks * 7; i += 1) {
+      const d = new Date(from)
+      d.setDate(from.getDate() + i)
+      days.push(dayKey(d.getTime()))
+    }
+    return { days, weeks }
+  }, [today, firstDay])
 
   const history = useMemo(() => {
     return Object.keys(store.done)
@@ -94,7 +111,9 @@ export function Progress() {
 
       <Card>
         <div className="flex items-baseline justify-between">
-          <h2 className="text-[0.95rem] font-bold">5 minggu terakhir</h2>
+          <h2 className="text-[0.95rem] font-bold">
+            {heat.weeks} minggu terakhir
+          </h2>
           <span className="text-2xs text-faint">makin terang, makin banyak</span>
         </div>
         <div className="mt-3 grid grid-cols-7 gap-1.5 text-center text-2xs text-faint">
@@ -105,15 +124,15 @@ export function Progress() {
           ))}
         </div>
         <div className="mt-1 grid grid-cols-7 gap-1.5">
-          {heat.map((d) => {
+          {heat.days.map((d) => {
             const sets = setsDoneOn(store, d)
-            const future = d > today
+            const empty = d > today || d < firstDay
             return (
               <div
                 key={d}
-                title={future ? `${fmtDateShort(d)} · belum` : `${fmtDateShort(d)} · ${sets} set`}
+                title={empty ? `${fmtDateShort(d)} · belum` : `${fmtDateShort(d)} · ${sets} set`}
                 className={
-                  future
+                  empty
                     ? 'aspect-square rounded-[7px] border border-dashed border-line/60'
                     : `aspect-square rounded-[7px] ${heatTone(sets)} ${d === today ? 'ring-1 ring-volt' : ''}`
                 }
@@ -123,7 +142,9 @@ export function Progress() {
         </div>
         <div className="mt-2.5 flex items-center justify-between text-2xs text-faint">
           <span>
-            {fmtDateShort(heat[0])} – {fmtDateShort(heat[heat.length - 1])}
+            {firstDay >= heat.days[0]
+              ? `Mulai ${fmtDateShort(firstDay)}`
+              : `${fmtDateShort(heat.days[0])} – ${fmtDateShort(heat.days[heat.days.length - 1])}`}
           </span>
           <span className="flex items-center gap-1">
             0
