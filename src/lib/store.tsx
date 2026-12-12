@@ -16,8 +16,12 @@ export type State = {
   levels: Record<string, number>
   /** When the current level was picked, for the "2 minggu" hint. */
   levelSince: Record<string, number>
+  /** Families whose level-up hint was put off, until this epoch ms. */
+  levelLater: Record<string, number>
   /** Completed item keys, per local day. */
   done: Record<string, string[]>
+  /** Session keys marked as skipped, per local day. */
+  skipped: Record<string, string[]>
   reminders: Reminders
   /** Follow the real sun-based prayer times for the chosen city. */
   prayer: PrayerPref
@@ -32,6 +36,7 @@ function defaults(): State {
   const now = Date.now()
   const levels: Record<string, number> = {}
   const levelSince: Record<string, number> = {}
+  const levelLater: Record<string, number> = {}
   for (const s of SALAT_SESSIONS) {
     for (const b of s.blocks) for (const item of b.items) levels[item.familyKey] = 0
   }
@@ -45,7 +50,9 @@ function defaults(): State {
     installedAt: now,
     levels,
     levelSince,
+    levelLater,
     done: {},
+    skipped: {},
     reminders,
     prayer: { auto: true, cityId: 'jakarta' },
     sound: true,
@@ -63,7 +70,9 @@ function load(): State {
     ...saved,
     levels: { ...saved.levels },
     levelSince: { ...saved.levelSince },
+    levelLater: { ...(saved.levelLater ?? {}) },
     done: saved.done ?? {},
+    skipped: saved.skipped ?? {},
     prayer: { ...base.prayer, ...(saved.prayer ?? {}) },
   }
 }
@@ -71,9 +80,14 @@ function load(): State {
 type Store = State & {
   setMode: (mode: Mode) => void
   setLevel: (familyKey: string, index: number) => void
+  /** Put the level-up hint off for a week. */
+  setLevelLater: (familyKey: string) => void
   levelOf: (familyKey: string) => number
   toggleItem: (itemKey: string, day?: string) => void
   setItems: (itemKeys: string[], done: boolean, day?: string) => void
+  toggleSkip: (sessionKey: string, day?: string) => void
+  /** Replace everything with a restored backup. */
+  restore: (next: State) => void
   setReminder: (key: string, value: string) => void
   setPrayerAuto: (on: boolean) => void
   setCity: (cityId: string) => void
@@ -108,6 +122,33 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const setLevel = useCallback((familyKey: string, index: number) => {
     setState((s) => ({ ...s, levels: { ...s.levels, [familyKey]: index }, levelSince: { ...s.levelSince, [familyKey]: Date.now() } }))
+  }, [])
+
+  const setLevelLater = useCallback((familyKey: string) => {
+    const week = Date.now() + 7 * 86_400_000
+    setState((s) => ({ ...s, levelLater: { ...s.levelLater, [familyKey]: week } }))
+  }, [])
+
+  const toggleSkip = useCallback((sessionKey: string, day = dayKey()) => {
+    setState((s) => {
+      const list = s.skipped?.[day] ?? []
+      const next = list.includes(sessionKey) ? list.filter((x) => x !== sessionKey) : [...list, sessionKey]
+      return { ...s, skipped: { ...s.skipped, [day]: next } }
+    })
+  }, [])
+
+  const restore = useCallback((next: State) => {
+    const base = defaults()
+    setState({
+      ...base,
+      ...next,
+      levels: { ...base.levels, ...next.levels },
+      levelSince: { ...(next.levelSince ?? {}) },
+      levelLater: { ...(next.levelLater ?? {}) },
+      done: next.done ?? {},
+      skipped: next.skipped ?? {},
+      prayer: { ...base.prayer, ...(next.prayer ?? {}) },
+    })
   }, [])
 
   const toggleItem = useCallback((itemKey: string, day = dayKey()) => {
@@ -159,9 +200,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       ...state,
       setMode,
       setLevel,
+      setLevelLater,
       levelOf,
       toggleItem,
       setItems,
+      toggleSkip,
+      restore,
       setReminder,
       setPrayerAuto,
       setCity,
@@ -170,7 +214,24 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setNotif,
       resetAll,
     }),
-    [state, setMode, setLevel, levelOf, toggleItem, setItems, setReminder, setPrayerAuto, setCity, setSound, setRest, setNotif, resetAll],
+    [
+      state,
+      setMode,
+      setLevel,
+      setLevelLater,
+      levelOf,
+      toggleItem,
+      setItems,
+      toggleSkip,
+      restore,
+      setReminder,
+      setPrayerAuto,
+      setCity,
+      setSound,
+      setRest,
+      setNotif,
+      resetAll,
+    ],
   )
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

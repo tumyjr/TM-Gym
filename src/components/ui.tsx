@@ -1,6 +1,7 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import { useEffect, type ButtonHTMLAttributes, type ReactNode } from 'react'
 
 import { cx } from '../lib/cx'
+import { lockScroll, unlockScroll } from '../lib/scrollLock'
 
 const base =
   'relative inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-2xl font-semibold transition-[background-color,color,border-color,transform] duration-150 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40'
@@ -93,6 +94,13 @@ export function Sheet({
   onClose: () => void
   children: ReactNode
 }) {
+  // The page behind the sheet must not scroll with the finger.
+  useEffect(() => {
+    if (!open) return
+    lockScroll()
+    return unlockScroll
+  }, [open])
+
   if (!open) return null
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center">
@@ -112,7 +120,10 @@ export function Sheet({
             </svg>
           </IconBtn>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4" style={{ paddingBottom: 'calc(var(--inset-bottom, 0px) + 16px)' }}>
+        <div
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4"
+          style={{ paddingBottom: 'calc(var(--inset-bottom, 0px) + 16px)' }}
+        >
           {children}
         </div>
       </div>
@@ -120,18 +131,81 @@ export function Sheet({
   )
 }
 
-export function Bar({ value, max, label, active }: { value: number; max: number; label: string; active?: boolean }) {
+/** Thin bar for one session or for the whole day. */
+export function ProgressBar({
+  value,
+  max,
+  className,
+  tone = 'volt',
+}: {
+  value: number
+  max: number
+  className?: string
+  tone?: 'volt' | 'muted'
+}) {
   const pct = max > 0 ? Math.min(100, Math.round((value / max) * 100)) : 0
   return (
-    <div className="flex flex-1 flex-col items-center gap-1.5">
-      <div className="flex h-24 w-full items-end justify-center rounded-xl bg-shell">
+    <div
+      role="progressbar"
+      aria-valuenow={pct}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      className={cx('h-1.5 w-full overflow-hidden rounded-full bg-shell', className)}
+    >
+      <div
+        className={cx(
+          'h-full rounded-full transition-[width] duration-500 ease-out',
+          tone === 'volt' ? 'bg-gradient-to-r from-volt/40 via-volt/75 to-volt' : 'bg-gradient-to-r from-line-strong to-muted',
+          pct > 0 && tone === 'volt' && 'shadow-[0_0_10px_-2px_var(--color-volt)]',
+        )}
+        style={{ width: `${pct}%` }}
+      />
+    </div>
+  )
+}
+
+/** One day in the weekly chart: number on top, target line, today ringed. */
+export function Bar({
+  value,
+  max,
+  label,
+  active,
+  target,
+}: {
+  value: number
+  max: number
+  label: string
+  active?: boolean
+  target?: number
+}) {
+  const scale = Math.max(max, target ?? 0, 1)
+  const pct = Math.min(100, Math.round((value / scale) * 100))
+  return (
+    <div className="flex flex-1 flex-col items-center gap-1">
+      <span className={cx('tabular text-2xs font-bold', value > 0 ? 'text-ink' : 'text-transparent')} aria-hidden>
+        {value}
+      </span>
+      <div
+        className={cx('relative flex h-24 w-full items-end justify-center overflow-hidden rounded-[10px] bg-shell', active && 'ring-1 ring-volt/60')}
+        title={`${label}: ${value} set`}
+      >
+        {target ? (
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 z-10 border-t border-dashed border-volt/40"
+            style={{ bottom: `${Math.min(97, (target / scale) * 100)}%` }}
+          />
+        ) : null}
         <div
-          className={cx('w-full rounded-xl transition-[height] duration-500', value > 0 ? 'bg-volt' : 'bg-line')}
-          style={{ height: `${Math.max(value > 0 ? 8 : 4, pct)}%` }}
           aria-hidden
+          className={cx(
+            'w-full rounded-t-[4px] transition-[height] duration-500 ease-out',
+            value > 0 ? 'bg-gradient-to-t from-volt/25 via-volt/60 to-volt' : 'bg-line/70',
+          )}
+          style={{ height: `${value > 0 ? Math.max(8, pct) : 4}%` }}
         />
       </div>
-      <span className={cx('text-2xs', active ? 'font-bold text-ink' : 'text-faint')}>{label}</span>
+      <span className={cx('text-2xs', active ? 'font-bold text-volt' : 'text-faint')}>{label}</span>
     </div>
   )
 }

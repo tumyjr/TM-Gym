@@ -1,4 +1,4 @@
-import { Video } from 'lucide-react'
+import { Search, Video, X } from 'lucide-react'
 import { useState } from 'react'
 
 import { ExerciseDemo } from '../components/ExerciseDemo'
@@ -11,15 +11,40 @@ const POLA = ['Semua', 'Anti-ekstensi', 'Lateral', 'Fleksi', 'Rotasi', 'Anti-rot
 
 export function Library() {
   const [filter, setFilter] = useState('Semua')
+  const [q, setQ] = useState('')
   const [openId, setOpenId] = useState<string | null>(null)
 
+  const needle = q.trim().toLowerCase()
   const list = Object.keys(EXERCISES)
     .map((id) => exerciseOf(id))
     .filter((ex) => filter === 'Semua' || ex.pola === filter)
+    .filter((ex) => needle === '' || ex.nama.toLowerCase().includes(needle) || ex.en.toLowerCase().includes(needle))
 
   return (
     <div className="mx-auto flex w-full max-w-lg flex-col gap-4 px-4 pt-3">
       <p className="text-xs text-faint">Semua gerakan punya demo bergerak, cue form, dan kesalahan yang harus dihindari.</p>
+
+      <div className="relative">
+        <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-faint" />
+        <input
+          type="search"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Cari gerakan, misal plank"
+          aria-label="Cari gerakan"
+          className="h-11 w-full rounded-2xl border border-line bg-paper pr-10 pl-10 text-[0.9rem] text-ink placeholder:text-faint focus:border-volt/60 focus:outline-none"
+        />
+        {q !== '' && (
+          <button
+            type="button"
+            onClick={() => setQ('')}
+            aria-label="Hapus pencarian"
+            className="absolute top-1/2 right-2 inline-grid size-8 -translate-y-1/2 place-items-center rounded-full text-faint"
+          >
+            <X className="size-4" />
+          </button>
+        )}
+      </div>
 
       <div className="scrollbar-none -mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
         {POLA.map((p) => (
@@ -47,6 +72,24 @@ export function Library() {
           </button>
         ))}
       </div>
+
+      {list.length === 0 && (
+        <div className="rounded-2xl border border-line bg-paper px-4 py-6 text-center">
+          <p className="text-sm font-semibold">Tidak ada gerakan yang cocok</p>
+          <p className="mt-1 text-xs text-faint">Coba kata lain, atau hapus pencarian.</p>
+          <Btn
+            variant="dark"
+            size="sm"
+            className="mt-3"
+            onClick={() => {
+              setQ('')
+              setFilter('Semua')
+            }}
+          >
+            Hapus pencarian
+          </Btn>
+        </div>
+      )}
 
       <Sheet open={!!openId} title={openId ? EXERCISES[openId].nama : ''} onClose={() => setOpenId(null)}>
         {openId && <ExerciseDetail ex={exerciseOf(openId)} />}

@@ -1,13 +1,15 @@
-import { Pause, Play, SkipForward, Video } from 'lucide-react'
+import { Minimize2, Pause, Play, SkipForward, Video } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
 import { useBackHandler } from '../lib/back'
 import { exerciseOf } from '../lib/exercises'
+import { tap } from '../lib/haptic'
 import { keepAwake } from '../lib/keepAwake'
 import { fmtClock, fmtTarget, type Item, type Level } from '../lib/model'
+import { lockScroll, unlockScroll } from '../lib/scrollLock'
 import { familyOf } from '../lib/program'
 import { useStore } from '../lib/store'
-import { Btn, Sheet } from './ui'
+import { Btn, ProgressBar, Sheet } from './ui'
 import { ExerciseDemo } from './ExerciseDemo'
 import { ExerciseVideo } from './ExerciseVideo'
 
@@ -80,6 +82,8 @@ export function TimerSheet({
   const [running, setRunning] = useState(false)
   const [remaining, setRemaining] = useState(timed ? level.target * 1000 : 0)
   const [video, setVideo] = useState(false)
+  // Full-screen view while a set runs, so the tab bar and page stay out of the way.
+  const [compact, setCompact] = useState(false)
   const finished = useRef(false)
   const lastTick = useRef(0)
   /** Clock time when the countdown reaches zero. Null when nothing runs. */
@@ -127,11 +131,14 @@ export function TimerSheet({
   }
 
   const advance = () => {
+    // A short buzz tells you the set ended, even with the sound switched off.
+    tap(18)
     if (phase === 'work') {
       if (setIdx + 1 >= item.sets) {
         deadline.current = null
         setPhase('done')
         setRunning(false)
+        setCompact(false)
         cue(sound, 'set-done')
         if (!finished.current) {
           finished.current = true
@@ -213,7 +220,7 @@ export function TimerSheet({
 
   const totalMs =
     phase === 'countin' ? COUNTIN_MS : phase === 'rest' ? restMs : timed && phase !== 'idle' ? level.target * 1000 : 0
-  const progress = totalMs > 0 ? 1 - remaining / totalMs : 0
+  const progress = totalMs > 0 ? Math.min(1, Math.max(0, 1 - remaining / totalMs)) : 0
   const big =
     phase === 'countin'
       ? `${Math.max(1, Math.ceil(remaining / 1000))}`
@@ -223,6 +230,121 @@ export function TimerSheet({
           ? fmtClock(remaining)
           : `${level.target}`
   const nextExercise = next ? exerciseOf(next.level.exerciseId) : null
+  const phaseLabel =
+    phase === 'countin' ? 'Bersiap' : phase === 'rest' ? 'Istirahat' : phase === 'done' ? 'Selesai' : `${family.judul} · level ${levelIndex(level, family.key) + 1}`
+  const subLabel =
+    phase === 'countin'
+      ? `Mulai dalam ${Math.max(1, Math.ceil(remaining / 1000))} detik`
+      : phase === 'rest'
+        ? `Istirahat ${rest} detik · set berikutnya ${Math.min(setIdx + 2, item.sets)} dari ${item.sets}`
+        : `Set ${Math.min(setIdx + 1, item.sets)} dari ${item.sets} · target ${fmtTarget(level)}`
+  const unit = phase === 'countin' || phase === 'rest' ? '' : timed ? 'detik' : level.perSide ? 'rep/sisi' : 'rep'
+
+  // Focus view: full screen while a set or rest is running.
+  const focus = counting && !compact
+  const bigBtn = focus ? 'h-16 text-[1.05rem]' : undefined
+
+  // The focus view replaces the sheet, so lock the page from here too.
+  useEffect(() => {
+    if (!focus) return
+    lockScroll()
+    return unlockScroll
+  }, [focus])
+
+  const controls = (
+    <>
+      {phase === 'done' ? (
+        <>
+          {next && onNext && (
+            <Btn size="lg" className={bigBtn} onClick={() => onNext(next.item)}>
+              Gerakan berikutnya
+            </Btn>
+          )}
+          <Btn size="lg" variant={next ? 'dark' : 'primary'} className={bigBtn} onClick={onClose}>
+            Tutup
+          </Btn>
+          {next && nextExercise && (
+            <p className="text-center text-xs text-faint">
+              Berikutnya: {nextExercise.nama} · {next.item.sets} set
+            </p>
+          )}
+        </>
+      ) : phase === 'countin' ? (
+        <>
+          <Btn size="lg" className={bigBtn} icon={<Play className="size-5" />} onClick={() => setRemaining(0)}>
+            Mulai sekarang
+          </Btn>
+          <Btn variant="ghost" onClick={cancelCountin} className="text-faint">
+            Batal
+          </Btn>
+        </>
+      ) : phase === 'rest' ? (
+        <>
+          <Btn size="lg" className={bigBtn} icon={<Play className="size-5" />} onClick={advance}>
+            Lanjut sekarang
+          </Btn>
+          <p className="text-center text-xs text-faint">Istirahat bisa diatur di Setelan.</p>
+        </>
+      ) : !timed ? (
+        <>
+          <Btn size="lg" className={bigBtn} onClick={advance}>
+            {setIdx + 1 >= item.sets ? 'Selesai' : 'Set selesai'}
+          </Btn>
+          <p className="text-center text-xs text-faint">Hitung sendiri repetisinya, lalu tap setelah set selesai.</p>
+        </>
+      ) : (
+        <>
+          <Btn
+            size="lg"
+            className={bigBtn}
+            icon={running ? <Pause className="size-5" /> : <Play className="size-5" />}
+            onClick={() => (running ? setRunning(false) : start())}
+          >
+            {running ? 'Jeda' : phase === 'idle' ? 'Mulai' : 'Hitung 3-2-1'}
+          </Btn>
+          <Btn variant="ghost" icon={<SkipForward className="size-4" />} onClick={advance} className="text-faint">
+            Lewati set ini
+          </Btn>
+        </>
+      )}
+    </>
+  )
+
+  if (focus) {
+    return (
+      <div
+        className="fixed inset-0 z-50 flex flex-col bg-page"
+        style={{
+          paddingTop: 'calc(var(--inset-top, 0px) + 10px)',
+          paddingBottom: 'calc(var(--inset-bottom, 0px) + 12px)',
+        }}
+      >
+        <div className="mx-auto flex min-h-0 w-full max-w-lg flex-1 flex-col gap-4 px-5">
+          <div className="flex items-center justify-between gap-3">
+            <p className="min-w-0 truncate text-sm font-semibold text-muted">{exercise.nama}</p>
+            <button
+              type="button"
+              onClick={() => setCompact(true)}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-shell px-3 py-1.5 text-2xs font-bold text-muted"
+            >
+              <Minimize2 className="size-3.5" />
+              Perkecil
+            </button>
+          </div>
+
+          <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-1 text-center">
+            <p className="text-xs font-semibold tracking-wide text-volt uppercase">{phaseLabel}</p>
+            <p className="tabular text-[clamp(4.5rem,26vw,8rem)] leading-none font-black">{big}</p>
+            {unit && <p className="text-base font-semibold text-faint">{unit}</p>}
+            <p className="mt-1 text-sm text-muted">{subLabel}</p>
+          </div>
+
+          <ProgressBar value={progress * 100} max={100} className="h-2" />
+          <div className="flex flex-col gap-2">{controls}</div>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <Sheet open title={exercise.nama} onClose={onClose}>
@@ -238,91 +360,17 @@ export function TimerSheet({
         </Btn>
 
         <div className="text-center">
-          <p className="text-2xs font-semibold tracking-wide text-volt uppercase">
-            {phase === 'countin'
-              ? 'Bersiap'
-              : phase === 'rest'
-                ? 'Istirahat'
-                : phase === 'done'
-                  ? 'Selesai'
-                  : `${family.judul} · level ${levelIndex(level, family.key) + 1}`}
-          </p>
+          <p className="text-2xs font-semibold tracking-wide text-volt uppercase">{phaseLabel}</p>
           <p className="tabular mt-1 text-[3.4rem] leading-none font-black">
             {phase === 'done' ? '✓' : big}
-            {phase !== 'done' && (
-              <span className="ml-1 text-base font-semibold text-faint">
-                {phase === 'countin' || phase === 'rest' ? '' : timed ? 'detik' : level.perSide ? 'rep/sisi' : 'rep'}
-              </span>
-            )}
+            {phase !== 'done' && unit && <span className="ml-1 text-base font-semibold text-faint">{unit}</span>}
           </p>
-          <p className="mt-1 text-sm text-muted">
-            {phase === 'countin'
-              ? `Mulai dalam ${Math.max(1, Math.ceil(remaining / 1000))} detik`
-              : phase === 'rest'
-                ? `Istirahat ${rest} detik · set berikutnya ${Math.min(setIdx + 2, item.sets)} dari ${item.sets}`
-                : `Set ${Math.min(setIdx + 1, item.sets)} dari ${item.sets} · target ${fmtTarget(level)}`}
-          </p>
+          <p className="mt-1 text-sm text-muted">{subLabel}</p>
         </div>
 
-        <div className="h-1.5 overflow-hidden rounded-full bg-shell">
-          <div className="h-full rounded-full bg-volt transition-[width] duration-200" style={{ width: `${Math.round(progress * 100)}%` }} />
-        </div>
+        <ProgressBar value={progress * 100} max={100} />
 
-        <div className="flex flex-col gap-2">
-          {phase === 'done' ? (
-            <>
-              {next && onNext && (
-                <Btn size="lg" onClick={() => onNext(next.item)}>
-                  Gerakan berikutnya
-                </Btn>
-              )}
-              <Btn size="lg" variant={next ? 'dark' : 'primary'} onClick={onClose}>
-                Tutup
-              </Btn>
-              {next && nextExercise && (
-                <p className="text-center text-xs text-faint">
-                  Berikutnya: {nextExercise.nama} · {next.item.sets} set
-                </p>
-              )}
-            </>
-          ) : phase === 'countin' ? (
-            <>
-              <Btn size="lg" icon={<Play className="size-5" />} onClick={() => setRemaining(0)}>
-                Mulai sekarang
-              </Btn>
-              <Btn variant="ghost" onClick={cancelCountin} className="text-faint">
-                Batal
-              </Btn>
-            </>
-          ) : phase === 'rest' ? (
-            <>
-              <Btn size="lg" icon={<Play className="size-5" />} onClick={advance}>
-                Lanjut sekarang
-              </Btn>
-              <p className="text-center text-xs text-faint">Istirahat bisa diatur di Setelan.</p>
-            </>
-          ) : !timed ? (
-            <>
-              <Btn size="lg" onClick={advance}>
-                {setIdx + 1 >= item.sets ? 'Selesai' : 'Set selesai'}
-              </Btn>
-              <p className="text-center text-xs text-faint">Hitung sendiri repetisinya, lalu tap setelah set selesai.</p>
-            </>
-          ) : (
-            <>
-              <Btn
-                size="lg"
-                icon={running ? <Pause className="size-5" /> : <Play className="size-5" />}
-                onClick={() => (running ? setRunning(false) : start())}
-              >
-                {running ? 'Jeda' : phase === 'idle' ? 'Mulai' : 'Hitung 3-2-1'}
-              </Btn>
-              <Btn variant="ghost" icon={<SkipForward className="size-4" />} onClick={advance} className="text-faint">
-                Lewati set ini
-              </Btn>
-            </>
-          )}
-        </div>
+        <div className="flex flex-col gap-2">{controls}</div>
 
         <div className="rounded-2xl border border-line bg-paper p-3.5">
           <p className="text-2xs font-semibold tracking-wide text-faint uppercase">Cue form</p>

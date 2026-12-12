@@ -1,20 +1,28 @@
-import { Download } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { Download, Upload } from 'lucide-react'
+import { useMemo, useRef, useState } from 'react'
 
 import { Bar, Btn, Card, Stat } from '../components/ui'
-import { dayKey, fmtDateLong, weekdayShort, addDays } from '../lib/model'
+import { downloadJson, parseBackup } from '../lib/backup'
+import { dayKey, fmtDateLong, fmtDateShort, weekdayShort, addDays } from '../lib/model'
 import { downloadCsv, ITEM_INDEX, levelOf, setsDoneOn, streakOf, daysWithWork } from '../lib/log'
 import { useStore } from '../lib/store'
 import { exerciseOf } from '../lib/exercises'
+
+/** Sets per day that the chart treats as a full day. */
+const TARGET = 12
+const HEAT_DAYS = 35
 
 export function Progress() {
   const store = useStore()
   const today = dayKey()
   const [toast, setToast] = useState<string | null>(null)
+  const file = useRef<HTMLInputElement | null>(null)
 
   const week = useMemo(() => daysWithWork(7), [])
   const weekSets = week.reduce((sum, d) => sum + setsDoneOn(store, d), 0)
   const maxSets = Math.max(1, ...week.map((d) => setsDoneOn(store, d)))
+
+  const heat = useMemo(() => daysWithWork(HEAT_DAYS), [])
 
   const history = useMemo(() => {
     return Object.keys(store.done)
@@ -24,6 +32,23 @@ export function Progress() {
   }, [store.done])
 
   const totalItems = Object.values(store.done).reduce((n, keys) => n + keys.length, 0)
+
+  const say = (msg: string) => {
+    setToast(msg)
+    window.setTimeout(() => setToast(null), 3200)
+  }
+
+  const onFile = async (f: File | undefined) => {
+    if (!f) return
+    const next = parseBackup(await f.text())
+    if (!next) {
+      say('File cadangan tidak terbaca. Pastikan file .json dari TM-Gym.')
+      return
+    }
+    if (!window.confirm('Ganti semua data di HP ini dengan isi file cadangan?')) return
+    store.restore(next)
+    say('Cadangan dipulihkan.')
+  }
 
   return (
     <div className="mx-auto flex w-full max-w-lg flex-col gap-4 px-4 pt-3">
@@ -36,16 +61,50 @@ export function Progress() {
       <Card>
         <div className="flex items-baseline justify-between">
           <h2 className="text-[0.95rem] font-bold">Set per hari</h2>
-          <span className="text-2xs text-faint">7 hari terakhir</span>
+          <span className="flex items-center gap-1.5 text-2xs text-faint">
+            <span className="inline-block h-0 w-4 border-t border-dashed border-volt/60" />
+            target {TARGET}
+          </span>
         </div>
         <div className="mt-3 flex items-end gap-1.5">
           {week.map((d) => (
-            <Bar key={d} value={setsDoneOn(store, d)} max={maxSets} label={weekdayShort(d)} active={d === today} />
+            <Bar key={d} value={setsDoneOn(store, d)} max={maxSets} target={TARGET} label={weekdayShort(d)} active={d === today} />
           ))}
         </div>
         <p className="mt-3 text-xs text-faint">
           Hari ini {setsDoneOn(store, today)} set. Target Mode Salat sekitar 12–14 set per hari.
         </p>
+      </Card>
+
+      <Card>
+        <div className="flex items-baseline justify-between">
+          <h2 className="text-[0.95rem] font-bold">5 minggu terakhir</h2>
+          <span className="text-2xs text-faint">makin terang, makin banyak</span>
+        </div>
+        <div className="mt-3 grid grid-cols-7 gap-1.5">
+          {heat.map((d) => {
+            const sets = setsDoneOn(store, d)
+            return (
+              <div
+                key={d}
+                title={`${fmtDateShort(d)} · ${sets} set`}
+                className={`aspect-square rounded-[7px] ${heatTone(sets)} ${d === today ? 'ring-1 ring-volt' : ''}`}
+              />
+            )
+          })}
+        </div>
+        <div className="mt-2.5 flex items-center justify-between text-2xs text-faint">
+          <span>{fmtDateShort(heat[0])}</span>
+          <span className="flex items-center gap-1">
+            0
+            <span className="size-2.5 rounded-sm bg-shell" />
+            <span className="size-2.5 rounded-sm bg-volt/25" />
+            <span className="size-2.5 rounded-sm bg-volt/50" />
+            <span className="size-2.5 rounded-sm bg-volt" />
+            {TARGET}+
+          </span>
+          <span>hari ini</span>
+        </div>
       </Card>
 
       <Card>
@@ -57,8 +116,7 @@ export function Progress() {
             icon={<Download className="size-4" />}
             onClick={() => {
               downloadCsv(store)
-              setToast('File CSV dibuat. Cek folder Download.')
-              window.setTimeout(() => setToast(null), 3000)
+              say('File CSV dibuat. Cek folder Download.')
             }}
           >
             CSV
@@ -81,8 +139,37 @@ export function Progress() {
           </ul>
         )}
         <p className="mt-3 text-2xs leading-relaxed text-faint">
-          Data disimpan di HP ini saja. Kalau aplikasi dihapus, riwayat ikut hilang. Ekspor CSV untuk arsip.
+          Data disimpan di HP ini saja. Kalau aplikasi dihapus, riwayat ikut hilang. Ekspor CSV untuk arsip, atau simpan cadangan JSON
+          supaya bisa dipulihkan.
         </p>
+
+        <div className="mt-3 flex gap-2">
+          <Btn
+            variant="dark"
+            size="sm"
+            className="flex-1"
+            icon={<Download className="size-4" />}
+            onClick={() => {
+              downloadJson(store)
+              say('Cadangan JSON dibuat. Cek folder Download.')
+            }}
+          >
+            Cadangkan
+          </Btn>
+          <Btn variant="dark" size="sm" className="flex-1" icon={<Upload className="size-4" />} onClick={() => file.current?.click()}>
+            Pulihkan
+          </Btn>
+          <input
+            ref={file}
+            type="file"
+            accept="application/json,.json"
+            className="hidden"
+            onChange={(e) => {
+              void onFile(e.target.files?.[0])
+              e.target.value = ''
+            }}
+          />
+        </div>
       </Card>
 
       {toast && <p className="rounded-xl bg-volt px-4 py-2.5 text-center text-sm font-semibold text-volt-ink">{toast}</p>}
@@ -90,6 +177,14 @@ export function Progress() {
       <p className="pb-2 text-center text-2xs text-faint">Mulai {fmtDateLong(addDays(today, 0))} · TM-Gym v1</p>
     </div>
   )
+}
+
+function heatTone(sets: number) {
+  if (sets <= 0) return 'bg-shell/70'
+  if (sets < 4) return 'bg-volt/25'
+  if (sets < 8) return 'bg-volt/50'
+  if (sets < TARGET) return 'bg-volt/75'
+  return 'bg-volt'
 }
 
 function namesFor(store: ReturnType<typeof useStore>, day: string) {
