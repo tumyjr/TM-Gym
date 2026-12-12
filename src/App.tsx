@@ -40,6 +40,16 @@ function Shell() {
     void syncReminders({ mode: store.mode, prayer: store.prayer, reminders: store.reminders, on: store.notif })
   }, [store.mode, store.prayer, store.reminders, store.notif])
 
+  // A fresh 30-day plan each time the app comes back to the screen.
+  useEffect(() => {
+    const sync = () => {
+      if (document.visibilityState !== 'visible') return
+      void syncReminders({ mode: store.mode, prayer: store.prayer, reminders: store.reminders, on: store.notif })
+    }
+    document.addEventListener('visibilitychange', sync)
+    return () => document.removeEventListener('visibilitychange', sync)
+  }, [store.mode, store.prayer, store.reminders, store.notif])
+
   // Back on another tab returns to Hari Ini. On Hari Ini it quits as usual.
   useBackHandler(() => {
     if (tab === 'hari') return false

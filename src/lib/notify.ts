@@ -13,11 +13,11 @@ import { PRAYER_KEYS, timesOf, type PrayerPref } from './prayer'
 import { sessionsOf, totalSets } from './program'
 
 const CHANNEL = 'latihan'
-const DAYS_AHEAD = 7
+const DAYS_AHEAD = 30
 const ID_BASE: Record<string, number> = { subuh: 1101, zuhur: 1102, asar: 1103, magrib: 1104, isya: 1105, penuh: 1120 }
 const ID_STEP = 10
-/** Room for 7 days of 6 reminders. */
-const ID_RANGE = 100
+/** Room for 30 days of 6 reminders. */
+const ID_RANGE = 320
 
 export type NotifyStatus = 'ok' | 'denied' | 'unsupported' | 'off'
 
@@ -63,10 +63,19 @@ async function makeChannel() {
   }
 }
 
-async function grant(): Promise<boolean> {
+/** Only checks. It never shows the Android dialog on its own. */
+async function allowed(): Promise<boolean> {
   try {
     const now = await LocalNotifications.checkPermissions()
-    if (now.display === 'granted') return true
+    return now.display === 'granted'
+  } catch {
+    return false
+  }
+}
+
+/** Shows the Android permission dialog. Call this only from a user tap. */
+export async function askPermission(): Promise<boolean> {
+  try {
     const asked = await LocalNotifications.requestPermissions()
     return asked.display === 'granted'
   } catch {
@@ -90,7 +99,7 @@ export async function syncReminders(input: NotifyInput): Promise<NotifyStatus> {
       return 'off'
     }
 
-    if (!(await grant())) return 'denied'
+    if (!(await allowed())) return 'denied'
     await makeChannel()
 
     // Drop yesterday's plan before writing the new one.

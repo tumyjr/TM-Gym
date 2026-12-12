@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 
-import { dayKey, type Mode, type Reminders, newId } from './model'
+import { dayKey, type Mode, type Reminders } from './model'
 import type { PrayerPref } from './prayer'
 import { FULL_SESSION, SALAT_SESSIONS } from './program'
 import { readJson, removeKey, writeJson } from './storage'
@@ -50,7 +50,7 @@ function defaults(): State {
     prayer: { auto: true, cityId: 'jakarta' },
     sound: true,
     rest: 30,
-    notif: true,
+    notif: false,
   }
 }
 
@@ -189,8 +189,4 @@ export function useNow(ms = 1000) {
     return () => window.clearInterval(t)
   }, [ms])
   return now
-}
-
-export function useNewId() {
-  return useCallback(() => newId(), [])
 }

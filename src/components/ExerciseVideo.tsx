@@ -27,17 +27,29 @@ export function ExerciseVideo({ exerciseId, className }: { exerciseId: string; c
           className="absolute inset-0 size-full border-0"
         />
       </div>
-      <div className="flex items-center justify-between gap-2 text-2xs text-faint">
-        <span>Video dari YouTube. Butuh internet.</span>
-        <span className="flex shrink-0 items-center gap-3">
-          <a href={videoWatchUrl(exerciseId)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold text-muted hover:text-ink">
-            <ExternalLink className="size-3" />
-            YouTube
+      <div className="flex flex-col gap-2">
+        <p className="text-2xs leading-relaxed text-faint">
+          Video dari YouTube. Butuh internet. Kalau video tidak muncul, buka di aplikasi YouTube.
+        </p>
+        <div className="flex items-center gap-2">
+          <a
+            href={videoWatchUrl(exerciseId)}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex h-9 flex-1 items-center justify-center gap-2 rounded-2xl border border-line bg-shell-2 text-[0.8rem] font-semibold text-ink transition active:scale-[0.97]"
+          >
+            <ExternalLink className="size-4" />
+            Buka di YouTube
           </a>
-          <a href={videoSearchUrl(ex)} target="_blank" rel="noreferrer" className="font-semibold text-muted hover:text-ink">
+          <a
+            href={videoSearchUrl(ex)}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex h-9 items-center rounded-2xl px-3 text-[0.8rem] font-semibold text-muted transition hover:text-ink"
+          >
             Cari lain
           </a>
-        </span>
+        </div>
       </div>
     </div>
   )

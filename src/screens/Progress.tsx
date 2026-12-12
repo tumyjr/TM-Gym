@@ -30,7 +30,7 @@ export function Progress() {
       <div className="grid grid-cols-3 gap-2.5">
         <Stat label="Streak" value={`${streakOf(store.done)}h`} />
         <Stat label="Set / minggu" value={weekSets} hint="7 hari terakhir" />
-        <Stat label="Total sesi" value={totalItems} hint="gerakan selesai" />
+        <Stat label="Total gerakan" value={totalItems} hint="gerakan selesai" />
       </div>
 
       <Card>

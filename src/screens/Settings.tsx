@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { Btn, Card, Chip } from '../components/ui'
 import { exerciseOf } from '../lib/exercises'
 import { dayKey, fmtTarget, type Mode } from '../lib/model'
-import { nativeNotifications } from '../lib/notify'
+import { askPermission, nativeNotifications } from '../lib/notify'
 import { CITIES, PRAYER_KEYS, cityOf, nearestCity, prayerTimes, timesOf } from '../lib/prayer'
 import { FAMILIES, sessionsOf } from '../lib/program'
 import { useStore } from '../lib/store'
@@ -13,6 +13,26 @@ export function Settings() {
   const store = useStore()
   const [confirmReset, setConfirmReset] = useState(false)
   const [locMsg, setLocMsg] = useState('')
+  const [notifMsg, setNotifMsg] = useState('')
+
+  async function toggleNotif() {
+    if (store.notif) {
+      store.setNotif(false)
+      setNotifMsg('')
+      return
+    }
+    if (!nativeNotifications()) {
+      setNotifMsg('Notifikasi hanya jalan di APK Android.')
+      return
+    }
+    const ok = await askPermission()
+    store.setNotif(ok)
+    setNotifMsg(
+      ok
+        ? 'Notifikasi aktif. Pengingat disiapkan 30 hari ke depan.'
+        : 'Izin notifikasi ditolak. Buka Setelan Android → Aplikasi → TM-Gym → Notifikasi.',
+    )
+  }
   const families = Object.values(FAMILIES)
   const sessions = sessionsOf(store.mode)
   const city = cityOf(store.prayer.cityId)
@@ -183,17 +203,6 @@ export function Settings() {
               )}
             </li>
           ))}
-          {store.mode === 'salat' && (
-            <li className="flex items-center justify-between gap-3">
-              <span className="text-[0.88rem]">Sesi penuh</span>
-              <input
-                type="time"
-                value={store.reminders.penuh ?? '17:00'}
-                onChange={(e) => store.setReminder('penuh', e.target.value)}
-                className="tabular rounded-xl border border-line bg-shell px-3 py-1.5 text-sm text-ink"
-              />
-            </li>
-          )}
         </ul>
       </Card>
 
@@ -205,19 +214,20 @@ export function Settings() {
               {!nativeNotifications()
                 ? 'Hanya jalan di APK Android. Di browser tidak ada notifikasi.'
                 : store.notif
-                  ? `Muncul di jam sesi ${store.prayer.auto ? city.nama : 'manual'}, walau app ditutup. Dijadwalkan ulang 7 hari ke depan setiap app dibuka.`
-                  : 'Mati. Hidupkan kalau mau diingatkan tiap jam sesi.'}
+                  ? `Muncul di jam sesi ${store.prayer.auto ? city.nama : 'manual'}, walau app ditutup. Dijadwalkan ulang 30 hari ke depan setiap app dibuka.`
+                  : 'Mati. Hidupkan kalau mau diingatkan tiap jam sesi. Izin Android diminta saat tombol ditekan.'}
             </p>
           </div>
           <Btn
             variant={store.notif ? 'primary' : 'dark'}
             size="sm"
             icon={store.notif ? <Bell className="size-4" /> : <BellOff className="size-4" />}
-            onClick={() => store.setNotif(!store.notif)}
+            onClick={toggleNotif}
           >
             {store.notif ? 'Aktif' : 'Mati'}
           </Btn>
         </div>
+        {notifMsg && <p className="mt-2 text-2xs text-faint">{notifMsg}</p>}
       </Card>
 
       <Card>

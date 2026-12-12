@@ -55,13 +55,18 @@ const COUNTIN_MS = 3000
 export function TimerSheet({
   item,
   level,
+  next,
   onClose,
   onFinish,
+  onNext,
 }: {
   item: Item
   level: Level
+  /** Next movement in the same session, if any. */
+  next?: { item: Item; level: Level } | null
   onClose: () => void
   onFinish: () => void
+  onNext?: (item: Item) => void
 }) {
   const { sound, rest } = useStore()
   const restMs = Math.max(5, rest) * 1000
@@ -77,11 +82,13 @@ export function TimerSheet({
   const [video, setVideo] = useState(false)
   const finished = useRef(false)
   const lastTick = useRef(0)
+  /** Clock time when the countdown reaches zero. Null when nothing runs. */
+  const deadline = useRef<number | null>(null)
 
   // A 30–60 second rest is longer than the screen timeout, so stay awake.
   useEffect(() => {
-    void keepAwake(true)
-    return () => void keepAwake(false)
+    keepAwake(true)
+    return () => keepAwake(false)
   }, [])
 
   // Back closes the timer and goes back to the dashboard, not out of the app.
@@ -93,15 +100,36 @@ export function TimerSheet({
   // The count-in, the hold countdown and the rest countdown move on their own.
   const counting = phase === 'countin' || phase === 'rest' || (phase === 'work' && timed && running)
 
+  // The time left comes from a clock target, not from counting ticks. Android
+  // slows intervals down in the background, so ticks alone would drift.
   useEffect(() => {
     if (!counting) return
-    const id = window.setInterval(() => setRemaining((r) => Math.max(0, r - 200)), 200)
-    return () => window.clearInterval(id)
+    const tick = () => {
+      const target = deadline.current
+      if (target == null) return
+      setRemaining(Math.max(0, target - Date.now()))
+    }
+    tick()
+    const id = window.setInterval(tick, 200)
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') tick()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      window.clearInterval(id)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
   }, [counting])
+
+  const startCountdown = (ms: number) => {
+    deadline.current = Date.now() + ms
+    setRemaining(ms)
+  }
 
   const advance = () => {
     if (phase === 'work') {
       if (setIdx + 1 >= item.sets) {
+        deadline.current = null
         setPhase('done')
         setRunning(false)
         cue(sound, 'set-done')
@@ -112,16 +140,25 @@ export function TimerSheet({
         return
       }
       setPhase('rest')
-      setRemaining(restMs)
+      startCountdown(restMs)
       cue(sound, 'set-done')
       return
     }
     if (phase === 'rest') {
       setSetIdx((i) => i + 1)
-      setPhase(timed ? 'countin' : 'work')
-      setRunning(timed)
-      setRemaining(timed ? COUNTIN_MS : 0)
-      cue(sound, timed ? 'count' : 'rest-done')
+      lastTick.current = 0
+      if (timed) {
+        setPhase('countin')
+        setRunning(true)
+        startCountdown(COUNTIN_MS)
+        cue(sound, 'count')
+      } else {
+        setPhase('work')
+        setRunning(false)
+        deadline.current = null
+        setRemaining(0)
+        cue(sound, 'rest-done')
+      }
     }
   }
 
@@ -129,8 +166,9 @@ export function TimerSheet({
   useEffect(() => {
     if (phase !== 'countin' || remaining > 0) return
     setPhase('work')
-    setRemaining(timed ? level.target * 1000 : 0)
+    startCountdown(timed ? level.target * 1000 : 0)
     cue(sound, 'rest-done')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, remaining, timed, level.target, sound])
 
   useEffect(() => {
@@ -160,14 +198,15 @@ export function TimerSheet({
 
   const start = () => {
     setPhase('countin')
-    setRemaining(COUNTIN_MS)
     setRunning(true)
     lastTick.current = 0
+    startCountdown(COUNTIN_MS)
   }
 
   const cancelCountin = () => {
     setRunning(false)
     setPhase(timed ? 'idle' : 'work')
+    deadline.current = null
     setRemaining(timed ? level.target * 1000 : 0)
     lastTick.current = 0
   }
@@ -183,6 +222,7 @@ export function TimerSheet({
         : timed
           ? fmtClock(remaining)
           : `${level.target}`
+  const nextExercise = next ? exerciseOf(next.level.exerciseId) : null
 
   return (
     <Sheet open title={exercise.nama} onClose={onClose}>
@@ -230,9 +270,21 @@ export function TimerSheet({
 
         <div className="flex flex-col gap-2">
           {phase === 'done' ? (
-            <Btn size="lg" onClick={onClose}>
-              Tutup
-            </Btn>
+            <>
+              {next && onNext && (
+                <Btn size="lg" onClick={() => onNext(next.item)}>
+                  Gerakan berikutnya
+                </Btn>
+              )}
+              <Btn size="lg" variant={next ? 'dark' : 'primary'} onClick={onClose}>
+                Tutup
+              </Btn>
+              {next && nextExercise && (
+                <p className="text-center text-xs text-faint">
+                  Berikutnya: {nextExercise.nama} · {next.item.sets} set
+                </p>
+              )}
+            </>
           ) : phase === 'countin' ? (
             <>
               <Btn size="lg" icon={<Play className="size-5" />} onClick={() => setRemaining(0)}>

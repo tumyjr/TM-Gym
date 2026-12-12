@@ -8,7 +8,7 @@ import { exerciseOf, type Exercise } from '../lib/exercises'
 import { dayKey, fmtDateLong, fmtTarget, minutesUntil, type Item, type SessionDef } from '../lib/model'
 import { cityOf, timesOf } from '../lib/prayer'
 import { familyOf, sessionsOf, totalSets } from '../lib/program'
-import { useStore } from '../lib/store'
+import { useNow, useStore } from '../lib/store'
 import { exerciseOfItem, levelIndex, levelOf, setsDoneOn, streakOf } from '../lib/log'
 
 export function Today() {
@@ -17,8 +17,18 @@ export function Today() {
   const sessions = sessionsOf(store.mode)
   const doneSet = useMemo(() => new Set(store.done[today] ?? []), [store.done, today])
   const [timer, setTimer] = useState<{ item: Item; label: string } | null>(null)
+  // Gerakan berikutnya di sesi yang sama, supaya tidak perlu buka-tutup modal.
+  const nextItem = useMemo(() => {
+    if (!timer) return null
+    const session = sessions.find((s) => s.blocks.some((b) => b.items.some((i) => i.key === timer.item.key)))
+    const items = session?.blocks.flatMap((b) => b.items) ?? []
+    const at = items.findIndex((i) => i.key === timer.item.key)
+    return at >= 0 ? (items[at + 1] ?? null) : null
+  }, [sessions, timer])
   const [tipsOpen, setTipsOpen] = useState(true)
-  const times = useMemo(() => timesOf(store.prayer, store.reminders), [store.prayer, store.reminders])
+  // Jam berjalan: sesi aktif dihitung ulang tiap menit, walau aplikasi dibuka lama.
+  const now = useNow(60_000)
+  const times = useMemo(() => timesOf(store.prayer, store.reminders), [store.prayer, store.reminders, now])
 
   // Sesi aktif = sesi salat terakhir yang jamnya sudah lewat. Jadi jam 18:42
   // masih Magrib, bukan Isya.
@@ -26,13 +36,13 @@ export function Today() {
     if (store.mode !== 'salat') return 'penuh'
     const rows = sessions.map((s) => ({
       key: s.key,
-      mins: minutesUntil(times[s.key] ?? s.waktu) ?? 0,
+      mins: minutesUntil(times[s.key] ?? s.waktu, now) ?? 0,
       done: s.blocks.flatMap((b) => b.items).every((i) => doneSet.has(i.key)),
     }))
     const passed = rows.filter((r) => r.mins <= 0).sort((a, b) => b.mins - a.mins)[0]
     if (passed) return passed.key
     return rows.sort((a, b) => a.mins - b.mins)[0]?.key ?? 'subuh'
-  }, [sessions, store.mode, times, doneSet])
+  }, [sessions, store.mode, times, doneSet, now])
 
   // Sesi yang semua setnya sudah selesai tidak perlu dibuka lagi.
   const doneKeys = useMemo(
@@ -43,11 +53,23 @@ export function Today() {
     [sessions, doneSet],
   )
 
-  // Hanya satu kartu sesi yang terbuka. Awalnya sesi yang sedang aktif,
-  // kecuali sesi itu sudah beres.
-  const [openKey, setOpenKey] = useState<string | null>(() => (doneKeys.has(nextKey) ? null : nextKey))
+  // Sesi yang disorot: sesi jam ini kalau belum beres, kalau sudah beres
+  // pindah ke sesi berikutnya yang belum selesai. Semua beres = tidak ada.
+  const activeKey = useMemo<string | null>(() => {
+    if (!doneKeys.has(nextKey)) return nextKey
+    const order = sessions.map((s) => s.key)
+    const from = order.indexOf(nextKey)
+    for (let i = 1; i <= order.length; i += 1) {
+      const key = order[(from + i) % order.length]
+      if (!doneKeys.has(key)) return key
+    }
+    return null
+  }, [doneKeys, nextKey, sessions])
+
+  // Hanya satu kartu sesi yang terbuka. Awalnya sesi yang sedang disorot.
+  const [openKey, setOpenKey] = useState<string | null>(() => activeKey)
   useEffect(() => {
-    setOpenKey(doneKeys.has(nextKey) ? null : nextKey)
+    setOpenKey(activeKey)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [store.mode])
 
@@ -72,7 +94,7 @@ export function Today() {
           session={session}
           time={times[session.key] ?? session.waktu}
           doneSet={doneSet}
-          active={session.key === nextKey}
+          active={session.key === activeKey}
           open={openKey === session.key}
           onToggle={() => setOpenKey((k) => (k === session.key ? null : session.key))}
           onPlay={(item) => setTimer({ item, label: session.judul })}
@@ -111,8 +133,11 @@ export function Today() {
 
       {timer && (
         <TimerSheet
+          key={timer.item.key}
           item={timer.item}
           level={levelOf(store, timer.item.familyKey)}
+          next={nextItem ? { item: nextItem, level: levelOf(store, nextItem.familyKey) } : null}
+          onNext={(item) => setTimer({ item, label: timer.label })}
           onClose={() => setTimer(null)}
           onFinish={() => store.toggleItem(timer.item.key)}
         />
