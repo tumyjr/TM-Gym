@@ -109,7 +109,7 @@ export function Sheet({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="animate-[fade-up_300ms_var(--ease-out-soft)_both] relative flex w-full max-w-lg flex-col rounded-t-[28px] border border-line bg-shell"
+        className="animate-[fade-up_300ms_var(--ease-out-soft)_both] relative flex w-full flex-col rounded-t-[28px] border border-line bg-shell"
         style={{ maxHeight: 'calc(94svh - var(--inset-top, 0px))' }}
       >
         <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3.5">

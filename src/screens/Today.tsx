@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Flame, Info, Play, SkipForward, Sparkles, TrendingUp } from 'lucide-react'
+import { Check, ChevronDown, Flame, Info, Play, Sparkles, TrendingUp } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 
 import { ExerciseDemo } from '../components/ExerciseDemo'
@@ -89,7 +89,7 @@ export function Today() {
   }, [sessions, store, now])
 
   return (
-    <div className="mx-auto flex w-full max-w-lg flex-col gap-4 px-4 pt-3">
+    <div className="mx-auto flex w-full flex-col gap-4 px-4 pt-3">
       <div className="grid grid-cols-3 gap-2.5">
         <Stat label="Streak" value={`${streakOf(store.done)}h`} hint="hari berurutan" />
         <Stat label="Hari ini" value={`${setsDoneOn(store, today)}`} hint="set selesai" />
@@ -139,12 +139,10 @@ export function Today() {
           session={session}
           time={times[session.key] ?? session.waktu}
           doneSet={doneSet}
-          skipped={skippedSet.has(session.key)}
           active={session.key === activeKey}
           open={openKey === session.key}
           onToggle={() => setOpenKey((k) => (k === session.key ? null : session.key))}
           onPlay={(item) => setTimer({ item, label: session.judul })}
-          onSkip={() => store.toggleSkip(session.key)}
         />
       ))}
 
@@ -197,33 +195,24 @@ function SessionCard({
   session,
   time,
   doneSet,
-  skipped,
   active,
   open,
   onToggle,
   onPlay,
-  onSkip,
 }: {
   session: SessionDef
   time: string
   doneSet: Set<string>
-  skipped: boolean
   active: boolean
   open: boolean
   onToggle: () => void
   onPlay: (item: Item) => void
-  onSkip: () => void
 }) {
   const store = useStore()
   const items = session.blocks.flatMap((b) => b.items)
   const doneCount = items.filter((i) => doneSet.has(i.key)).length
   const allDone = doneCount === items.length
   const pct = items.length > 0 ? Math.round((doneCount / items.length) * 100) : 0
-
-  const markAll = () => {
-    store.setItems(items.map((i) => i.key), !allDone)
-    if (!allDone) tap(14)
-  }
 
   return (
     <Card className={active ? 'border-volt/40' : undefined}>
@@ -235,9 +224,6 @@ function SessionCard({
           <p className="flex items-center gap-2 text-[1rem] font-bold">
             {session.judul}
             {active && <span className="rounded-full bg-volt/15 px-2 py-0.5 text-2xs font-bold text-volt">SEKARANG</span>}
-            {skipped && !allDone && (
-              <span className="rounded-full bg-shell px-2 py-0.5 text-2xs font-bold text-faint">DILEWATI</span>
-            )}
           </p>
           <p className="truncate text-xs text-faint">
             {time} · {session.ringkas}
@@ -253,7 +239,7 @@ function SessionCard({
       </button>
 
       <div className="mt-2.5 flex items-center gap-2">
-        <ProgressBar value={doneCount} max={items.length} className="flex-1" tone={skipped ? 'muted' : 'volt'} />
+        <ProgressBar value={doneCount} max={items.length} className="flex-1" />
         <span className="tabular w-8 text-right text-2xs font-semibold text-faint">{pct}%</span>
       </div>
 
@@ -274,22 +260,6 @@ function SessionCard({
               </ul>
             </div>
           ))}
-          <div className="flex items-center gap-2">
-            <Btn variant={allDone ? 'dark' : 'primary'} size="sm" className="flex-1" icon={<Check className="size-4" />} onClick={markAll}>
-              {allDone ? 'Batalkan sesi' : 'Tandai sesi selesai'}
-            </Btn>
-            <Btn
-              variant="dark"
-              size="sm"
-              icon={<SkipForward className="size-4" />}
-              onClick={onSkip}
-              aria-pressed={skipped}
-              className={skipped ? 'text-volt' : undefined}
-            >
-              {skipped ? 'Batal lewati' : 'Lewati'}
-            </Btn>
-          </div>
-          {skipped && <p className="text-xs text-faint">Sesi ini ditandai lewat. Tidak dihitung sebagai latihan di Progres.</p>}
         </div>
       )}
       {!open && <p className="mt-2 text-xs text-faint">{exerciseSummary(items, store)}</p>}

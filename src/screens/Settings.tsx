@@ -58,7 +58,7 @@ export function Settings() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-lg flex-col gap-4 px-4 pt-3 pb-4">
+    <div className="mx-auto flex w-full flex-col gap-4 px-4 pt-3 pb-4">
       <Card>
         <h2 className="text-[0.95rem] font-bold">Program</h2>
         <p className="mt-0.5 text-xs text-faint">Pilih sesi singkat setelah salat, atau satu sesi penuh di rumah.</p>

@@ -61,7 +61,7 @@ function Shell() {
     <div className="flex min-h-svh flex-col">
       <header className="sticky top-0 z-30 border-b border-line/80 bg-page/90 backdrop-blur-lg">
         <div
-          className="mx-auto flex w-full max-w-lg items-center justify-between px-4 pb-3"
+          className="mx-auto flex w-full items-center justify-between px-4 pb-3"
           style={{ paddingTop: 'calc(var(--inset-top, 0px) + 12px)' }}
         >
           <div className="flex items-center gap-2">
@@ -90,7 +90,7 @@ function Shell() {
 
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-page/95 backdrop-blur-lg">
         <div
-          className="mx-auto flex w-full max-w-lg items-stretch justify-around px-2 pt-1.5"
+          className="mx-auto flex w-full items-stretch justify-around px-2 pt-1.5"
           style={{ paddingBottom: 'calc(var(--inset-bottom, 0px) + 8px)' }}
         >
           {TABS.map((t) => {

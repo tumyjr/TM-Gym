@@ -319,7 +319,7 @@ export function TimerSheet({
           paddingBottom: 'calc(var(--inset-bottom, 0px) + 12px)',
         }}
       >
-        <div className="mx-auto flex min-h-0 w-full max-w-lg flex-1 flex-col gap-4 px-5">
+        <div className="mx-auto flex min-h-0 w-full flex-1 flex-col gap-4 px-5">
           <div className="flex items-center justify-between gap-3">
             <p className="min-w-0 truncate text-sm font-semibold text-muted">{exercise.nama}</p>
             <button

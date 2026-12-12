@@ -10,7 +10,9 @@ import { exerciseOf } from '../lib/exercises'
 
 /** Sets per day that the chart treats as a full day. */
 const TARGET = 12
+/** 5 rows of 7 days. */
 const HEAT_DAYS = 35
+const WEEKDAYS = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab']
 
 export function Progress() {
   const store = useStore()
@@ -22,7 +24,21 @@ export function Progress() {
   const weekSets = week.reduce((sum, d) => sum + setsDoneOn(store, d), 0)
   const maxSets = Math.max(1, ...week.map((d) => setsDoneOn(store, d)))
 
-  const heat = useMemo(() => daysWithWork(HEAT_DAYS), [])
+  // Five full weeks, Sunday to Saturday, so rows line up with weekday labels.
+  const heat = useMemo(() => {
+    const t = new Date(`${today}T00:00:00`)
+    const sunday = new Date(t)
+    sunday.setDate(t.getDate() - t.getDay())
+    const start = new Date(sunday)
+    start.setDate(sunday.getDate() - 28)
+    const out: string[] = []
+    for (let i = 0; i < HEAT_DAYS; i += 1) {
+      const d = new Date(start)
+      d.setDate(start.getDate() + i)
+      out.push(dayKey(d.getTime()))
+    }
+    return out
+  }, [today])
 
   const history = useMemo(() => {
     return Object.keys(store.done)
@@ -51,7 +67,7 @@ export function Progress() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-lg flex-col gap-4 px-4 pt-3">
+    <div className="mx-auto flex w-full flex-col gap-4 px-4 pt-3">
       <div className="grid grid-cols-3 gap-2.5">
         <Stat label="Streak" value={`${streakOf(store.done)}h`} />
         <Stat label="Set / minggu" value={weekSets} hint="7 hari terakhir" />
@@ -81,20 +97,34 @@ export function Progress() {
           <h2 className="text-[0.95rem] font-bold">5 minggu terakhir</h2>
           <span className="text-2xs text-faint">makin terang, makin banyak</span>
         </div>
-        <div className="mt-3 grid grid-cols-7 gap-1.5">
+        <div className="mt-3 grid grid-cols-7 gap-1.5 text-center text-2xs text-faint">
+          {WEEKDAYS.map((d) => (
+            <span key={d} className="font-semibold">
+              {d}
+            </span>
+          ))}
+        </div>
+        <div className="mt-1 grid grid-cols-7 gap-1.5">
           {heat.map((d) => {
             const sets = setsDoneOn(store, d)
+            const future = d > today
             return (
               <div
                 key={d}
-                title={`${fmtDateShort(d)} · ${sets} set`}
-                className={`aspect-square rounded-[7px] ${heatTone(sets)} ${d === today ? 'ring-1 ring-volt' : ''}`}
+                title={future ? `${fmtDateShort(d)} · belum` : `${fmtDateShort(d)} · ${sets} set`}
+                className={
+                  future
+                    ? 'aspect-square rounded-[7px] border border-dashed border-line/60'
+                    : `aspect-square rounded-[7px] ${heatTone(sets)} ${d === today ? 'ring-1 ring-volt' : ''}`
+                }
               />
             )
           })}
         </div>
         <div className="mt-2.5 flex items-center justify-between text-2xs text-faint">
-          <span>{fmtDateShort(heat[0])}</span>
+          <span>
+            {fmtDateShort(heat[0])} – {fmtDateShort(heat[heat.length - 1])}
+          </span>
           <span className="flex items-center gap-1">
             0
             <span className="size-2.5 rounded-sm bg-shell" />

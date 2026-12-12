@@ -21,7 +21,7 @@ export function Library() {
     .filter((ex) => needle === '' || ex.nama.toLowerCase().includes(needle) || ex.en.toLowerCase().includes(needle))
 
   return (
-    <div className="mx-auto flex w-full max-w-lg flex-col gap-4 px-4 pt-3">
+    <div className="mx-auto flex w-full flex-col gap-4 px-4 pt-3">
       <p className="text-xs text-faint">Semua gerakan punya demo bergerak, cue form, dan kesalahan yang harus dihindari.</p>
 
       <div className="relative">
