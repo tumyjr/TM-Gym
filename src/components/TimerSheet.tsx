@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import { useBackHandler } from '../lib/back'
 import { exerciseOf } from '../lib/exercises'
+import { keepAwake } from '../lib/keepAwake'
 import { fmtClock, fmtTarget, type Item, type Level } from '../lib/model'
 import { familyOf } from '../lib/program'
 import { useStore } from '../lib/store'
@@ -46,7 +47,10 @@ function cue(on: boolean, kind: keyof typeof CUES) {
   navigator.vibrate?.(vibrate)
 }
 
-type Phase = 'idle' | 'work' | 'rest' | 'done'
+type Phase = 'idle' | 'countin' | 'work' | 'rest' | 'done'
+
+/** 3 beeps before the movement starts, so you know when to go. */
+const COUNTIN_MS = 3000
 
 export function TimerSheet({
   item,
@@ -74,14 +78,20 @@ export function TimerSheet({
   const finished = useRef(false)
   const lastTick = useRef(0)
 
+  // A 30–60 second rest is longer than the screen timeout, so stay awake.
+  useEffect(() => {
+    void keepAwake(true)
+    return () => void keepAwake(false)
+  }, [])
+
   // Back closes the timer and goes back to the dashboard, not out of the app.
   useBackHandler(() => {
     onClose()
     return true
   })
 
-  // Only the hold countdown and the rest countdown move on their own.
-  const counting = phase === 'rest' || (phase === 'work' && timed && running)
+  // The count-in, the hold countdown and the rest countdown move on their own.
+  const counting = phase === 'countin' || phase === 'rest' || (phase === 'work' && timed && running)
 
   useEffect(() => {
     if (!counting) return
@@ -108,41 +118,71 @@ export function TimerSheet({
     }
     if (phase === 'rest') {
       setSetIdx((i) => i + 1)
-      setPhase('work')
-      setRunning(false)
-      setRemaining(timed ? level.target * 1000 : 0)
-      cue(sound, 'rest-done')
+      setPhase(timed ? 'countin' : 'work')
+      setRunning(timed)
+      setRemaining(timed ? COUNTIN_MS : 0)
+      cue(sound, timed ? 'count' : 'rest-done')
     }
   }
 
+  // Count-in ends: the work timer starts with a clear two-note tone.
   useEffect(() => {
-    if (!counting || remaining > 0) return
+    if (phase !== 'countin' || remaining > 0) return
+    setPhase('work')
+    setRemaining(timed ? level.target * 1000 : 0)
+    cue(sound, 'rest-done')
+  }, [phase, remaining, timed, level.target, sound])
+
+  useEffect(() => {
+    if (phase === 'countin' || !counting || remaining > 0) return
     advance()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [remaining, counting])
+  }, [remaining, counting, phase])
 
-  // 3-2-1 beeps before the rest ends, so you are back in position on time.
+  // Beeps on the last 3 seconds: before the count-in ends, before the hold
+  // ends, and before the rest ends.
   useEffect(() => {
-    if (phase !== 'rest') {
+    const live = phase === 'rest' || phase === 'countin' || (phase === 'work' && timed && running)
+    if (!live) {
       lastTick.current = 0
       return
     }
     const sec = Math.ceil(remaining / 1000)
-    if (sec > 0 && sec <= 3 && sec !== lastTick.current) {
+    if (sec > 3 || sec <= 0) {
+      lastTick.current = 0
+      return
+    }
+    if (sec !== lastTick.current) {
       lastTick.current = sec
       cue(sound, 'count')
     }
-  }, [remaining, phase, sound])
+  }, [remaining, phase, sound, timed, running])
 
   const start = () => {
-    if (phase === 'idle') setPhase('work')
-    if (phase === 'work' && remaining === 0) setRemaining(level.target * 1000)
+    setPhase('countin')
+    setRemaining(COUNTIN_MS)
     setRunning(true)
+    lastTick.current = 0
   }
 
-  const totalMs = phase === 'rest' ? restMs : timed && phase !== 'idle' ? level.target * 1000 : 0
+  const cancelCountin = () => {
+    setRunning(false)
+    setPhase(timed ? 'idle' : 'work')
+    setRemaining(timed ? level.target * 1000 : 0)
+    lastTick.current = 0
+  }
+
+  const totalMs =
+    phase === 'countin' ? COUNTIN_MS : phase === 'rest' ? restMs : timed && phase !== 'idle' ? level.target * 1000 : 0
   const progress = totalMs > 0 ? 1 - remaining / totalMs : 0
-  const big = phase === 'rest' ? fmtClock(remaining) : timed ? fmtClock(remaining) : `${level.target}`
+  const big =
+    phase === 'countin'
+      ? `${Math.max(1, Math.ceil(remaining / 1000))}`
+      : phase === 'rest'
+        ? fmtClock(remaining)
+        : timed
+          ? fmtClock(remaining)
+          : `${level.target}`
 
   return (
     <Sheet open title={exercise.nama} onClose={onClose}>
@@ -159,20 +199,28 @@ export function TimerSheet({
 
         <div className="text-center">
           <p className="text-2xs font-semibold tracking-wide text-volt uppercase">
-            {phase === 'rest' ? 'Istirahat' : phase === 'done' ? 'Selesai' : `${family.judul} · level ${levelIndex(level, family.key) + 1}`}
+            {phase === 'countin'
+              ? 'Bersiap'
+              : phase === 'rest'
+                ? 'Istirahat'
+                : phase === 'done'
+                  ? 'Selesai'
+                  : `${family.judul} · level ${levelIndex(level, family.key) + 1}`}
           </p>
           <p className="tabular mt-1 text-[3.4rem] leading-none font-black">
             {phase === 'done' ? '✓' : big}
             {phase !== 'done' && (
               <span className="ml-1 text-base font-semibold text-faint">
-                {phase === 'rest' ? '' : timed ? 'detik' : level.perSide ? 'rep/sisi' : 'rep'}
+                {phase === 'countin' || phase === 'rest' ? '' : timed ? 'detik' : level.perSide ? 'rep/sisi' : 'rep'}
               </span>
             )}
           </p>
           <p className="mt-1 text-sm text-muted">
-            {phase === 'rest'
-              ? `Istirahat ${rest} detik · set berikutnya ${Math.min(setIdx + 2, item.sets)} dari ${item.sets}`
-              : `Set ${Math.min(setIdx + 1, item.sets)} dari ${item.sets} · target ${fmtTarget(level)}`}
+            {phase === 'countin'
+              ? `Mulai dalam ${Math.max(1, Math.ceil(remaining / 1000))} detik`
+              : phase === 'rest'
+                ? `Istirahat ${rest} detik · set berikutnya ${Math.min(setIdx + 2, item.sets)} dari ${item.sets}`
+                : `Set ${Math.min(setIdx + 1, item.sets)} dari ${item.sets} · target ${fmtTarget(level)}`}
           </p>
         </div>
 
@@ -185,6 +233,15 @@ export function TimerSheet({
             <Btn size="lg" onClick={onClose}>
               Tutup
             </Btn>
+          ) : phase === 'countin' ? (
+            <>
+              <Btn size="lg" icon={<Play className="size-5" />} onClick={() => setRemaining(0)}>
+                Mulai sekarang
+              </Btn>
+              <Btn variant="ghost" onClick={cancelCountin} className="text-faint">
+                Batal
+              </Btn>
+            </>
           ) : phase === 'rest' ? (
             <>
               <Btn size="lg" icon={<Play className="size-5" />} onClick={advance}>
@@ -206,7 +263,7 @@ export function TimerSheet({
                 icon={running ? <Pause className="size-5" /> : <Play className="size-5" />}
                 onClick={() => (running ? setRunning(false) : start())}
               >
-                {running ? 'Jeda' : phase === 'idle' ? 'Mulai' : 'Mulai set ini'}
+                {running ? 'Jeda' : phase === 'idle' ? 'Mulai' : 'Hitung 3-2-1'}
               </Btn>
               <Btn variant="ghost" icon={<SkipForward className="size-4" />} onClick={advance} className="text-faint">
                 Lewati set ini

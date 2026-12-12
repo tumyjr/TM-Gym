@@ -1,11 +1,20 @@
 import { ExternalLink } from 'lucide-react'
+import { useEffect } from 'react'
 
 import { cx } from '../lib/cx'
 import { exerciseOf, videoEmbedUrl, videoSearchUrl, videoWatchUrl } from '../lib/exercises'
+import { keepAwake } from '../lib/keepAwake'
 
 /** YouTube player inside the app, 16:9. Needs internet. */
 export function ExerciseVideo({ exerciseId, className }: { exerciseId: string; className?: string }) {
   const ex = exerciseOf(exerciseId)
+
+  // Do not let the screen lock while the example is playing.
+  useEffect(() => {
+    void keepAwake(true)
+    return () => void keepAwake(false)
+  }, [])
+
   return (
     <div className="flex flex-col gap-2">
       <div className={cx('relative w-full overflow-hidden rounded-2xl bg-black', className)} style={{ aspectRatio: '16 / 9' }}>

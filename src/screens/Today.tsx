@@ -34,10 +34,20 @@ export function Today() {
     return rows.sort((a, b) => a.mins - b.mins)[0]?.key ?? 'subuh'
   }, [sessions, store.mode, times, doneSet])
 
-  // Hanya satu kartu sesi yang terbuka. Awalnya sesi yang sedang aktif.
-  const [openKey, setOpenKey] = useState<string | null>(nextKey)
+  // Sesi yang semua setnya sudah selesai tidak perlu dibuka lagi.
+  const doneKeys = useMemo(
+    () =>
+      new Set(
+        sessions.filter((s) => s.blocks.flatMap((b) => b.items).every((i) => doneSet.has(i.key))).map((s) => s.key),
+      ),
+    [sessions, doneSet],
+  )
+
+  // Hanya satu kartu sesi yang terbuka. Awalnya sesi yang sedang aktif,
+  // kecuali sesi itu sudah beres.
+  const [openKey, setOpenKey] = useState<string | null>(() => (doneKeys.has(nextKey) ? null : nextKey))
   useEffect(() => {
-    setOpenKey(nextKey)
+    setOpenKey(doneKeys.has(nextKey) ? null : nextKey)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [store.mode])
 
