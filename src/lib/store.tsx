@@ -20,8 +20,10 @@ export type State = {
   levelLater: Record<string, number>
   /** Completed item keys, per local day. */
   done: Record<string, string[]>
-  /** Session keys marked as skipped, per local day. */
-  skipped: Record<string, string[]>
+  /** Waist size in cm, per local day. One note a week is enough. */
+  waist: Record<string, number>
+  /** A set sequence that is not finished yet, so the timer can pick it up again. */
+  run: { day: string; itemKey: string; setIdx: number } | null
   reminders: Reminders
   /** Follow the real sun-based prayer times for the chosen city. */
   prayer: PrayerPref
@@ -52,7 +54,8 @@ function defaults(): State {
     levelSince,
     levelLater,
     done: {},
-    skipped: {},
+    waist: {},
+    run: null,
     reminders,
     prayer: { auto: true, cityId: 'jakarta' },
     sound: true,
@@ -72,7 +75,8 @@ function load(): State {
     levelSince: { ...saved.levelSince },
     levelLater: { ...(saved.levelLater ?? {}) },
     done: saved.done ?? {},
-    skipped: saved.skipped ?? {},
+    waist: saved.waist ?? {},
+    run: saved.run ?? null,
     prayer: { ...base.prayer, ...(saved.prayer ?? {}) },
   }
 }
@@ -85,7 +89,10 @@ type Store = State & {
   levelOf: (familyKey: string) => number
   toggleItem: (itemKey: string, day?: string) => void
   setItems: (itemKeys: string[], done: boolean, day?: string) => void
-  toggleSkip: (sessionKey: string, day?: string) => void
+  /** Save the waist note for a day; replaces the note of that day. */
+  setWaist: (cm: number, day?: string) => void
+  /** Keep or drop the unfinished set sequence. */
+  setRun: (run: State['run']) => void
   /** Replace everything with a restored backup. */
   restore: (next: State) => void
   setReminder: (key: string, value: string) => void
@@ -129,14 +136,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setState((s) => ({ ...s, levelLater: { ...s.levelLater, [familyKey]: week } }))
   }, [])
 
-  const toggleSkip = useCallback((sessionKey: string, day = dayKey()) => {
-    setState((s) => {
-      const list = s.skipped?.[day] ?? []
-      const next = list.includes(sessionKey) ? list.filter((x) => x !== sessionKey) : [...list, sessionKey]
-      return { ...s, skipped: { ...s.skipped, [day]: next } }
-    })
-  }, [])
-
   const restore = useCallback((next: State) => {
     const base = defaults()
     setState({
@@ -146,7 +145,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       levelSince: { ...(next.levelSince ?? {}) },
       levelLater: { ...(next.levelLater ?? {}) },
       done: next.done ?? {},
-      skipped: next.skipped ?? {},
+      waist: next.waist ?? {},
+      run: null,
       prayer: { ...base.prayer, ...(next.prayer ?? {}) },
     })
   }, [])
@@ -168,6 +168,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }
       return { ...s, done: { ...s.done, [day]: [...list] } }
     })
+  }, [])
+
+  const setWaist = useCallback((cm: number, day = dayKey()) => {
+    setState((s) => ({ ...s, waist: { ...s.waist, [day]: cm } }))
+  }, [])
+
+  const setRun = useCallback((run: State['run']) => {
+    setState((s) => ({ ...s, run }))
   }, [])
 
   const setReminder = useCallback((key: string, value: string) => {
@@ -204,7 +212,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       levelOf,
       toggleItem,
       setItems,
-      toggleSkip,
+      setWaist,
+      setRun,
       restore,
       setReminder,
       setPrayerAuto,
@@ -222,7 +231,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       levelOf,
       toggleItem,
       setItems,
-      toggleSkip,
+      setWaist,
+      setRun,
       restore,
       setReminder,
       setPrayerAuto,

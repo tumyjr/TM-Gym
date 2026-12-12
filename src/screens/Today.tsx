@@ -21,7 +21,6 @@ export function Today() {
   const today = dayKey()
   const sessions = sessionsOf(store.mode)
   const doneSet = useMemo(() => new Set(store.done[today] ?? []), [store.done, today])
-  const skippedSet = useMemo(() => new Set(store.skipped?.[today] ?? []), [store.skipped, today])
   const [timer, setTimer] = useState<{ item: Item; label: string } | null>(null)
   // Gerakan berikutnya di sesi yang sama, supaya tidak perlu buka-tutup modal.
   const nextItem = useMemo(() => {
@@ -41,17 +40,14 @@ export function Today() {
       sessions.map((s) => ({
         key: s.key,
         mins: minutesUntil(times[s.key] ?? s.waktu, now) ?? 0,
-        handled:
-          s.blocks.flatMap((b) => b.items).every((i) => doneSet.has(i.key)) ||
-          skippedSet.has(s.key),
+        handled: s.blocks.flatMap((b) => b.items).every((i) => doneSet.has(i.key)),
       })),
-    [sessions, times, doneSet, skippedSet, now],
+    [sessions, times, doneSet, now],
   )
 
   // Hanya sesi jam ini yang boleh disorot: sesi terakhir yang jamnya sudah
-  // lewat. Kalau sesi itu sudah selesai atau dilewati, tidak ada badge sampai
-  // sesi berikutnya masuk jamnya. Sesi yang belum waktunya tidak pernah dapat
-  // badge.
+  // lewat. Kalau sesi itu sudah selesai, tidak ada badge sampai sesi berikutnya
+  // masuk jamnya. Sesi yang belum waktunya tidak pernah dapat badge.
   const activeKey = useMemo<string | null>(() => {
     const current = rows.filter((r) => r.mins <= 0).sort((a, b) => b.mins - a.mins)[0]
     return current && !current.handled ? current.key : null
@@ -182,9 +178,18 @@ export function Today() {
           item={timer.item}
           level={levelOf(store, timer.item.familyKey)}
           next={nextItem ? { item: nextItem, level: levelOf(store, nextItem.familyKey) } : null}
+          startSet={
+            !doneSet.has(timer.item.key) && store.run && store.run.day === today && store.run.itemKey === timer.item.key
+              ? store.run.setIdx
+              : 0
+          }
+          onSetProgress={(setIdx) => store.setRun({ day: today, itemKey: timer.item.key, setIdx })}
           onNext={(item) => setTimer({ item, label: timer.label })}
           onClose={() => setTimer(null)}
-          onFinish={() => store.toggleItem(timer.item.key)}
+          onFinish={() => {
+            store.toggleItem(timer.item.key)
+            store.setRun(null)
+          }}
         />
       )}
     </div>

@@ -10,7 +10,7 @@ import { lockScroll, unlockScroll } from '../lib/scrollLock'
 import { familyOf } from '../lib/program'
 import { useStore } from '../lib/store'
 import { Btn, ProgressBar, Sheet } from './ui'
-import { ExerciseDemo } from './ExerciseDemo'
+import { ExerciseFigure } from './ExerciseFigure'
 import { ExerciseVideo } from './ExerciseVideo'
 
 let audio: AudioContext | null = null
@@ -58,6 +58,8 @@ export function TimerSheet({
   item,
   level,
   next,
+  startSet = 0,
+  onSetProgress,
   onClose,
   onFinish,
   onNext,
@@ -66,6 +68,9 @@ export function TimerSheet({
   level: Level
   /** Next movement in the same session, if any. */
   next?: { item: Item; level: Level } | null
+  /** Set to start from, when this movement was left unfinished today. */
+  startSet?: number
+  onSetProgress?: (setIdx: number) => void
   onClose: () => void
   onFinish: () => void
   onNext?: (item: Item) => void
@@ -77,7 +82,8 @@ export function TimerSheet({
   const timed = level.unit === 'detik'
 
   // Repetition moves need no timer at all: you count, then tap "Set selesai".
-  const [setIdx, setSetIdx] = useState(0)
+  const [setIdx, setSetIdx] = useState(() => Math.min(Math.max(0, startSet), Math.max(0, item.sets - 1)))
+  const resumed = startSet > 0
   const [phase, setPhase] = useState<Phase>(timed ? 'idle' : 'work')
   const [running, setRunning] = useState(false)
   const [remaining, setRemaining] = useState(timed ? level.target * 1000 : 0)
@@ -88,6 +94,15 @@ export function TimerSheet({
   const lastTick = useRef(0)
   /** Clock time when the countdown reaches zero. Null when nothing runs. */
   const deadline = useRef<number | null>(null)
+
+  // Remember the set in progress, so a closed app does not lose the place.
+  // During a rest the next set is the one still to do.
+  useEffect(() => {
+    // A finished movement needs no resume point.
+    if (phase === 'done') return
+    onSetProgress?.(Math.min(item.sets - 1, setIdx + (phase === 'rest' ? 1 : 0)))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [setIdx, phase, item.sets])
 
   // A 30–60 second rest is longer than the screen timeout, so stay awake.
   useEffect(() => {
@@ -349,10 +364,12 @@ export function TimerSheet({
   return (
     <Sheet open title={exercise.nama} onClose={onClose}>
       <div className="flex flex-col gap-5">
-        {video ? (
-          <ExerciseVideo exerciseId={level.exerciseId} />
-        ) : (
-          <ExerciseDemo exerciseId={level.exerciseId} className="mx-auto aspect-square w-full max-w-[280px]" rounded="rounded-3xl" />
+        {video ? <ExerciseVideo exerciseId={level.exerciseId} /> : <ExerciseFigure exercise={exercise} />}
+
+        {resumed && phase !== 'done' && (
+          <p className="-mt-2 text-center text-2xs font-semibold text-volt">
+            Lanjut set {Math.min(setIdx + 1, item.sets)} dari {item.sets}
+          </p>
         )}
 
         <Btn variant="dark" size="sm" icon={<Video className="size-4" />} onClick={() => setVideo((v) => !v)}>
@@ -382,6 +399,26 @@ export function TimerSheet({
               </li>
             ))}
           </ul>
+        </div>
+
+        <div className="rounded-2xl border border-line bg-paper p-3.5">
+          <p className="text-2xs font-semibold tracking-wide text-danger uppercase">Sering salah</p>
+          <ul className="mt-1.5 space-y-1 text-[0.85rem] text-muted">
+            {exercise.salah.map((c) => (
+              <li key={c} className="flex gap-2">
+                <span className="text-danger">×</span>
+                {c}
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="rounded-2xl border border-line bg-paper p-3.5">
+          <p className="text-2xs font-semibold tracking-wide text-faint uppercase">Fungsi latihan</p>
+          <p className="mt-1.5 text-[0.9rem] font-semibold text-ink">
+            {family.judul} · {family.fokus}
+          </p>
+          <p className="mt-1 text-[0.85rem] text-muted">{level.note}</p>
         </div>
       </div>
     </Sheet>

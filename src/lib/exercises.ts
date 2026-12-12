@@ -201,6 +201,47 @@ export const EXERCISES: Record<string, Exercise> = {
   },
 }
 
+/** Body areas a movement works. Ids match the zones in MuscleMap. */
+export const MUSCLE_LABELS: Record<string, string> = {
+  bahu: 'Bahu',
+  dada: 'Dada',
+  atas: 'Perut atas',
+  bawah: 'Perut bawah',
+  samping: 'Sisi pinggang',
+  dalam: 'Inti dalam',
+  'punggung-atas': 'Punggung atas',
+  'punggung-bawah': 'Punggung bawah',
+  bokong: 'Bokong',
+  paha: 'Paha',
+}
+
+const MUSCLES: Record<string, string[]> = {
+  'dead-bug': ['dalam', 'bawah'],
+  'dead-bug-hold': ['dalam', 'bawah'],
+  'hollow-body-hold': ['atas', 'bawah', 'dalam'],
+  'ab-wheel-rollout': ['atas', 'dalam', 'punggung-bawah'],
+  plank: ['dalam', 'samping', 'bahu'],
+  'plank-knee-tuck': ['atas', 'dalam'],
+  'side-plank': ['samping', 'dalam'],
+  'side-plank-leg-lift': ['samping', 'bokong'],
+  'reverse-crunches': ['bawah', 'atas'],
+  'lying-leg-raise': ['bawah', 'dalam'],
+  'hanging-knee-raise': ['bawah', 'atas', 'dalam'],
+  'bicycle-crunch': ['samping', 'atas'],
+  'glute-bridge': ['bokong', 'paha', 'punggung-bawah'],
+  'bird-dog': ['dalam', 'punggung-bawah', 'bokong'],
+  'bird-dog-hold': ['dalam', 'punggung-bawah', 'bahu'],
+  'mountain-climbers': ['atas', 'dalam', 'bahu'],
+  'push-up': ['dada', 'bahu', 'atas'],
+  'bodyweight-squat': ['paha', 'bokong'],
+  'cat-cow': ['punggung-bawah', 'punggung-atas'],
+}
+
+/** Areas worked by a movement, for the body map slide. */
+export function ototOf(id: string): string[] {
+  return MUSCLES[id] ?? []
+}
+
 export function exerciseOf(id: string): Exercise {
   const found = EXERCISES[id]
   if (!found) throw new Error(`Unknown exercise: ${id}`)
